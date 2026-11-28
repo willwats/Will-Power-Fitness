@@ -94,12 +94,12 @@ const PROG = (() => {
         }
         if (!hit && easy) {
           const nw = top + inc;
-          return { kind: 'progress', note: `Try ${nw} ${units} × ${lowRep}. You rated ${top} ${units} easy last time.`,
+          return { kind: 'progress', prev: top, note: `Try ${nw} ${units} × ${lowRep}. You rated ${top} ${units} easy last time.`,
             sets: Array.from({ length: n }, () => ({ w: String(nw), r: String(lowRep) })) };
         }
         if (hit) {
           const nw = top + inc;
-          return { kind: 'progress', note: `Try ${nw} ${units} × ${lowRep}. You got ${topRep}+ reps on every set at ${top} ${units} last time.`,
+          return { kind: 'progress', prev: top, note: `Try ${nw} ${units} × ${lowRep}. You got ${topRep}+ reps on every set at ${top} ${units} last time.`,
             sets: Array.from({ length: n }, () => ({ w: String(nw), r: String(lowRep) })) };
         }
         if (best < lowRep - 2) {

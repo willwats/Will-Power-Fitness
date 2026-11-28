@@ -540,3 +540,6 @@ body.restdone #main::before { content: ''; position: fixed; inset: 0; pointer-ev
 #pasteText { width: 100%; font: inherit; }
 .plr-list { display: grid; gap: 6px; }
 .plr-row { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 8px; margin: 0; }
+
+.stackbox{min-width:0}
+.sizebox .pills{margin:8px 0 12px}

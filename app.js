@@ -153,10 +153,52 @@
     k = dir > 0 ? Math.ceil(k + 1e-9) : dir < 0 ? Math.floor(k - 1e-9) : Math.round(k);
     return st.start + Math.min(n, Math.max(0, k)) * st.step;
   }
+  /* Dumbbells and kettlebells only come in the sizes you own (or your gym has). */
+  const rangeList = (a, b, s) => { const out = []; for (let v = a; v <= b + 1e-9; v += s) out.push(Math.round(v * 100) / 100); return out; };
+  const DEFAULT_SIZES = {
+    lb: { dumbbell: rangeList(5, 120, 5), kettlebell: [10, 15, 20, 25, 30, 35, 40, 45, 53, 62, 70, 80, 88, 97, 106] },
+    kg: { dumbbell: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, ...rangeList(12, 50, 2)], kettlebell: [4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40, 48] },
+  };
+  const sizesOf = (kind, prof) => {
+    const own = prof && prof.sizes && prof.sizes[kind];
+    return own && own.length ? own : DEFAULT_SIZES[state.settings.units === 'kg' ? 'kg' : 'lb'][kind];
+  };
+  /** "5-50 by 5, 55, 60" → [5, 10, …, 50, 55, 60] */
+  function parseSizes(txt) {
+    const out = [];
+    String(txt || '').split(/[,;\n]+/).forEach((part) => {
+      const m = part.match(/(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)(?:\s*(?:by|x|step)\s*(\d+(?:\.\d+)?))?/i);
+      if (m) { const lo = +m[1], hi = +m[2], s = +(m[3] || (state.settings.units === 'kg' ? 2 : 5)); if (hi >= lo && s > 0 && (hi - lo) / s <= 200) out.push(...rangeList(lo, hi, s)); }
+      else { const v = parseFloat(part); if (v > 0) out.push(v); }
+    });
+    return [...new Set(out)].sort((x, y) => x - y);
+  }
+  /** Compact text for a list of sizes: runs with an even step become "5-50 by 5". */
+  function sizesText(list) {
+    if (!list || !list.length) return '';
+    const parts = []; let i = 0;
+    while (i < list.length) {
+      let j = i; const s = list[i + 1] - list[i];
+      while (j + 1 < list.length && Math.abs(list[j + 1] - list[j] - s) < 1e-9) j++;
+      if (j - i >= 3) { parts.push(`${list[i]}-${list[j]} by ${+s.toFixed(2)}`); i = j + 1; } else { parts.push(String(list[i])); i++; }
+    }
+    return parts.join(', ');
+  }
+  function snapList(list, w, dir) {
+    const v = num(w);
+    if (dir > 0) return list.find((x) => x >= v - 1e-9) ?? list[list.length - 1];
+    if (dir < 0) return [...list].reverse().find((x) => x <= v + 1e-9) ?? list[0];
+    return list.reduce((b, x) => (Math.abs(x - v) < Math.abs(b - v) ? x : b), list[0]);
+  }
   function snapEntry(en) {
-    const ex = EX_BY_ID[en.exId], st = stackOf(ex, workoutProfile());
-    if (!st) return;
-    en.sets.forEach((s) => { if (num(s.w) > 0) s.w = String(snapStack(st, s.w, 0)); });
+    const ex = EX_BY_ID[en.exId], prof = workoutProfile(), st = stackOf(ex, prof), k = PROG.kindOf(ex);
+    if (st) { en.sets.forEach((s) => { if (num(s.w) > 0) s.w = String(snapStack(st, s.w, 0)); }); return; }
+    if (k === 'dumbbell' || k === 'kettlebell') {
+      const list = sizesOf(k, prof), up = en.nkind === 'progress' && en.prev > 0;
+      const next = up ? (list.find((x) => x > en.prev + 1e-9) ?? list[list.length - 1]) : null;   // a step up = the next size you own
+      en.sets.forEach((s) => { if (num(s.w) > 0) s.w = String(next != null && !s.warm ? next : snapList(list, s.w, 0)); });
+      if (next != null && en.note) en.note = en.note.replace(/^Try [\d.]+/, `Try ${next}`);
+    }
   }
   const REST_CHOICES = [30, 45, 60, 90, 120, 150, 180, 240, 300];
   const restLabel = (s) => (s < 60 ? `${s}s` : s % 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s / 60} min`);
@@ -166,7 +208,7 @@
     if (!fixed && state.settings.restSec > 0 && !ex.timed) target.rest = state.settings.restSec;
     const sg = PROG.suggest(ex, target, state.history, state.settings.units, EX_BY_ID);
     const sets = sg.sets.map((s) => ({ w: ex.timed ? '' : s.w, r: s.r, done: false }));
-    const entry = { exId: ex.id, target, sets, note: sg.note, nkind: sg.kind };
+    const entry = { exId: ex.id, target, sets, note: sg.note, nkind: sg.kind, ...(sg.prev ? { prev: sg.prev } : {}) };
     const dl = MOTIVE.deloadCheck(state);
     if (dl && dl.active && !ex.timed) {                      // deload week: fewer sets, about 15% lighter
       const k = Math.max(2, Math.round(entry.sets.length * 0.67));
@@ -892,6 +934,12 @@
           <div class="field"><label for="stMax">Heaviest</label><input id="stMax" type="number" inputmode="decimal" step="any" value="${d.stack ? d.stack.max : ''}" placeholder="97.5"></div>
         </div>
       </fieldset>
+      <fieldset class="stackbox sizebox"><legend>Dumbbell &amp; kettlebell sizes</legend>
+        <p class="muted small">Suggestions only use weights you have. Type a range like <i>5-50 by 5</i>, single sizes like <i>8, 12</i>, or both (${state.settings.units} per bell).</p>
+        <div class="field"><label for="dbSizes">Dumbbells</label><input id="dbSizes" value="${esc(sizesText(d.sizes && d.sizes.dumbbell) || sizesText(DEFAULT_SIZES[state.settings.units === 'kg' ? 'kg' : 'lb'].dumbbell))}"></div>
+        <div class="pills scroll">${(state.settings.units === 'kg' ? [['2-20 by 2', 'Home 2–20'], ['1-10 by 1, 12-50 by 2', 'Gym rack'], ['2.5-25 by 2.5', 'Adjustable 2.5–25']] : [['5-50 by 5', 'Home 5–50'], ['5-100 by 5', 'Gym 5–100'], ['5-120 by 5', 'Gym 5–120'], ['5-52.5 by 2.5', 'Adjustable 5–52.5']]).map(([v, l]) => `<button class="pill" data-act="db-preset" data-v="${v}">${l}</button>`).join('')}</div>
+        <div class="field"><label for="kbSizes">Kettlebells</label><input id="kbSizes" value="${esc(sizesText(d.sizes && d.sizes.kettlebell) || sizesText(DEFAULT_SIZES[state.settings.units === 'kg' ? 'kg' : 'lb'].kettlebell))}"></div>
+      </fieldset>
       ${groups}
       <button class="primary big" data-act="save-profile">Save profile</button>`);
     updateUnlockInfo();
@@ -1294,12 +1342,14 @@
     const name = ($('#pname').value || '').trim() || 'My profile';
     const st = { start: num($('#stStart').value), step: num($('#stStep').value), max: num($('#stMax').value) };
     const stack = st.step > 0 && st.max >= st.start && st.start >= 0 && $('#stMax').value !== '' ? st : null;
+    const sizes = { dumbbell: parseSizes(($('#dbSizes') || {}).value), kettlebell: parseSizes(($('#kbSizes') || {}).value) };
     if (d.id) {
       const p = state.profiles.find((x) => x.id === d.id);
       p.name = name; p.equipment = d.equipment.slice();
       if (stack) p.stack = stack; else delete p.stack;
+      p.sizes = sizes;
     } else {
-      const p = { id: uid(), name, equipment: d.equipment.slice(), ...(stack ? { stack } : {}) };
+      const p = { id: uid(), name, equipment: d.equipment.slice(), sizes, ...(stack ? { stack } : {}) };
       state.profiles.push(p);
       if (!state.profiles.some((x) => x.id === state.activeProfile)) state.activeProfile = p.id;
     }
@@ -1597,9 +1647,10 @@
         state.selected = state.selected.filter((m) => poolCount(m, profile().equipment) > 0);
         save(); closeSheet(); render(); toast(`Using ${profile().name}`); break;
       case 'new-profile': ui.draft = { id: null, name: '', equipment: ['dumbbell', 'bench', 'bands'] }; sheetEditor(); break;
+      case 'db-preset': { const i = $('#dbSizes'); if (i) i.value = d.v; break; }
       case 'edit-profile': {
         const p = state.profiles.find((x) => x.id === d.id);
-        ui.draft = { id: p.id, name: p.name, equipment: p.equipment.slice(), stack: p.stack ? { ...p.stack } : null }; sheetEditor(); break;
+        ui.draft = { id: p.id, name: p.name, equipment: p.equipment.slice(), stack: p.stack ? { ...p.stack } : null, sizes: p.sizes ? JSON.parse(JSON.stringify(p.sizes)) : null }; sheetEditor(); break;
       }
       case 'dup-profile': {
         const p = state.profiles.find((x) => x.id === d.id);

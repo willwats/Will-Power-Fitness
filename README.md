@@ -149,7 +149,7 @@ The Train tab shows a front and back anatomy chart (pecs, delts, abs and oblique
 - **Appearance:** Match phone, Dark or Light (Me → Settings). Light haptic tap on ticked sets (Android vibration; iOS 18+ Safari switch haptic).
 
 ## Weight stacks and even supersets
-In **Me → profile → Edit**, **Machine weight stack** takes the lightest plate, the step between plates and the heaviest. Selectorized machines and cables then suggest only weights that exist on the stack. The Gym profile starts with the Life Fitness stack (2.5, 7.5 … 97.5). Supersets always have the same number of working sets on both lifts, whether generated or linked by hand.
+In **Me → profile → Edit**, **Machine weight stack** takes the lightest plate, the step between plates and the heaviest. Selectorized machines and cables then suggest only weights that exist on the stack. The Gym profile starts with the Life Fitness stack (2.5, 7.5 … 97.5). **Dumbbell & kettlebell sizes** on the same screen list the bells you have, as ranges (`5-50 by 5`) and/or single sizes (`8, 12`). Suggestions, deloads and routines snap to those sizes, and a progression jumps to the next size you own, so there are no 22.5 lb dumbbells. With nothing entered it uses a standard rack (lb 5–120 by 5; kg 1–10 then 12–50 by 2). Supersets always have the same number of working sets on both lifts, whether generated or linked by hand.
 
 ## Rest between sets
 Pick the rest in the workout options (**Rest between sets**: Auto by goal, or 30 s to 5 min) and it applies to the whole workout. Each exercise card also has its own **Rest** menu if one lift needs longer. The timer starts after each set and uses that exercise's value.
