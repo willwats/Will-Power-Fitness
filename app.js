@@ -107,9 +107,11 @@
     openSheet: (t, h) => openSheet(t, h), closeSheet: () => closeSheet(), esc, num,
   });
 
+  /** Focus areas picked for a muscle (tap several) — stored as one id (older data) or a list. */
+  const regsOf = (regions, m) => { const v = regions && regions[m]; return !v ? [] : Array.isArray(v) ? v : [v]; };
   const titleOf = (muscles, regions) => muscles.map((m) => {
-    const r = regions && regions[m] && REGIONS[m] && REGIONS[m].find((x) => x[0] === regions[m]);
-    return MUSCLE_NAME[m] + (r ? ` (${r[1]})` : '');
+    const sel = regsOf(regions, m), names = (REGIONS[m] || []).filter((x) => sel.includes(x[0])).map((r) => r[1]);
+    return MUSCLE_NAME[m] + (names.length ? ` (${names.join(', ')})` : '');
   }).join(' + ');
 
   const profile = () => state.profiles.find((p) => p.id === state.activeProfile) || state.profiles[0];
@@ -295,8 +297,13 @@
       const usedEquip = new Set();
       for (let k = 0; k < alloc[m]; k++) {
         let cands = pool[m].filter((e) => !picked.includes(e));
-        const reg = state.regions[m];
-        if (reg) { const pref = cands.filter((e) => (e.regions || []).includes(reg)); if (pref.length) cands = pref; }
+        const regs = regsOf(state.regions, m);
+        if (regs.length) {                       // rotate through the chosen areas so each one gets work
+          const want = regs[k % regs.length];
+          const one = cands.filter((e) => (e.regions || []).includes(want));
+          const any = cands.filter((e) => (e.regions || []).some((r) => regs.includes(r)));
+          if (one.length) cands = one; else if (any.length) cands = any;
+        }
         if (!cands.length) break;
         let best = null, bs = -Infinity;
         for (const e of cands) {
@@ -334,7 +341,7 @@
     state.current = {
       id: uid(), createdAt: Date.now(), startedAt: null,
       profileId: prof.id, profileName: prof.name, muscles, goal,
-      regions: Object.fromEntries(muscles.filter((m) => state.regions[m]).map((m) => [m, state.regions[m]])),
+      regions: Object.fromEntries(muscles.filter((m) => state.regions[m]).map((m) => [m, regsOf(state.regions, m).slice()])),
       exercises: entries,
     };
     if (sport) state.current.sport = typeof sportDay === 'number' ? { id: sport.id, day: sportDay } : { id: sport.id };
@@ -491,11 +498,11 @@
       + `<button class="pill ghost" data-act="preset" data-p="clear">Clear</button>`;
 
     const regionRows = selected.filter((m) => REGIONS[m]).map((m) => {
-      const cur = state.regions[m] || '';
+      const cur = regsOf(state.regions, m);
       const cnt = (r) => EXERCISES.filter((e) => e.muscle === m && isAvailable(e, owned) && e.regions.includes(r)).length;
-      return `<div class="field regions"><label>${MUSCLE_NAME[m]} focus</label><div class="pills">
-        <button class="pill ${cur ? '' : 'on'}" data-act="set-region" data-m="${m}" data-r="">All</button>
-        ${REGIONS[m].map(([id, label]) => `<button class="pill ${cur === id ? 'on' : ''}" data-act="set-region" data-m="${m}" data-r="${id}" ${cnt(id) ? '' : 'disabled'}>${label}</button>`).join('')}</div></div>`;
+      return `<div class="field regions"><label>${MUSCLE_NAME[m]} focus <small class="muted">· pick one or more</small></label><div class="pills">
+        <button class="pill ${cur.length ? '' : 'on'}" data-act="set-region" data-m="${m}" data-r="" aria-pressed="${!cur.length}">All</button>
+        ${REGIONS[m].map(([id, label]) => `<button class="pill ${cur.includes(id) ? 'on' : ''}" data-act="set-region" data-m="${m}" data-r="${id}" aria-pressed="${cur.includes(id)}" ${cnt(id) ? '' : 'disabled'}>${label}</button>`).join('')}</div></div>`;
     }).join('');
 
     const seg = (key, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-act="set-${key}" data-v="${v}" class="${s[key] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -1378,7 +1385,15 @@
         if (k >= 0) state.selected.splice(k, 1); else state.selected.push(d.m);
         save(); render(); break;
       }
-      case 'set-region': if (d.r) state.regions[d.m] = d.r; else delete state.regions[d.m]; save(); render(); break;
+      case 'set-region': {                     // tap to add or remove an area; "All" clears them
+        if (!d.r) delete state.regions[d.m];
+        else {
+          const cur = regsOf(state.regions, d.m), next = cur.includes(d.r) ? cur.filter((x) => x !== d.r) : [...cur, d.r];
+          const all = (REGIONS[d.m] || []).length;
+          if (!next.length || next.length >= all) delete state.regions[d.m]; else state.regions[d.m] = next;
+        }
+        save(); render(); break;
+      }
       case 'preset': {
         if (d.p === 'clear') state.selected = [];
         else state.selected = MUSCLE_PRESETS.find((p) => p[0] === d.p)[2].filter((m) => poolCount(m, profile().equipment) > 0);
