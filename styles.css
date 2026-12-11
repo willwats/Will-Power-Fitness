@@ -554,3 +554,17 @@ body.restdone #main::before { content: ''; position: fixed; inset: 0; pointer-ev
 .shot-paste textarea { width: 100%; margin: 8px 0; }
 .citem img.cthumb, .hist img.cthumb { width: 28px; height: 38px; object-fit: cover; border-radius: 5px; margin-right: 8px; vertical-align: middle; }
 .pill.wide { width: 100%; margin-top: 10px; }
+
+.shot-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 14px; }
+.shot-tile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 18px 10px 16px; border-radius: 18px;
+  background: var(--card); border: 1px solid var(--line); color: var(--text); font: inherit; cursor: pointer; transition: border-color .15s, transform .1s; }
+.shot-tile:active { transform: scale(.98); }
+.shot-tile svg { width: 34px; height: 34px; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 4px; }
+.shot-tile b { font-size: 1rem; }
+.shot-tile small { color: var(--muted); font-size: .76rem; line-height: 1.3; }
+.shot-tile:first-child { background: linear-gradient(135deg, rgba(255,107,53,.16), rgba(255,180,60,.08)); border-color: rgba(255,120,60,.45); }
+.shot-tile.waiting { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,107,53,.25); animation: shotpulse 1.2s ease-in-out infinite; }
+@keyframes shotpulse { 50% { box-shadow: 0 0 0 7px rgba(255,107,53,.08); } }
+.shot-steps { margin: 0 0 6px; padding-left: 1.3em; color: var(--muted); font-size: .86rem; line-height: 1.45; }
+.shot-steps li { margin: 3px 0; }
+.shot-steps b { color: var(--text); }
