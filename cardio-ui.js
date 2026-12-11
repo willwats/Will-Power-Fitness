@@ -199,6 +199,8 @@ const WPC = (ctx) => {
     openSheet('Add from a screenshot', `
       <p class="muted">Pick screenshots of workouts from the <b>Fitness</b> app or your Apple Watch summary (the screen with the workout name, date, time and calories). You can pick several at once, and you check everything before it's saved.</p>
       <button class="primary big" data-act="cd-shot-pick">Choose screenshots</button>
+      <button class="pill big wide" data-act="cd-shot-clip">Paste a copied workout</button>
+      <p class="muted small">Shared it from Fitness? In the share sheet tap <b>Copy</b>, come back here and tap <b>Paste a copied workout</b> (allow paste if your iPhone asks).</p>
       <details class="shot-paste"><summary>Or paste the text instead</summary>
         <p class="muted small">In Photos, open the screenshot, press and hold the text, tap <b>Select All</b>, then <b>Copy</b> and paste it here.</p>
         <textarea id="shotText" rows="5" placeholder="Outdoor Run&#10;Dec 8, 2026, 6:02–6:38 AM&#10;Workout Time 0:35:12  Distance 3.51MI&#10;Active Calories 412CAL"></textarea>
@@ -228,8 +230,35 @@ const WPC = (ctx) => {
         rows.push({ ...shotRow(null, th), err: e.message || 'Could not read it' });
       }
     }
-    ui.shots = rows; sheetShots();
+    ui.shots = (ui.shotsKeep ? ui.shots || [] : []).concat(rows); ui.shotsKeep = false; sheetShots();
   }
+  /** An image copied from the Fitness share sheet (or anywhere) → read it like a screenshot. Copied text works too. */
+  async function pasteShot() {
+    if (!navigator.clipboard) { toast('Pasting isn’t available here — save the image and choose it instead'); return; }
+    try {
+      if (navigator.clipboard.read) {
+        const items = await navigator.clipboard.read(), files = [];
+        for (const it of items) {
+          const type = it.types.find((t) => t.startsWith('image/'));
+          if (type) { const blob = await it.getType(type); files.push(new File([blob], 'copied.' + type.split('/')[1], { type })); }
+          else if (it.types.includes('text/plain')) { const txt = await (await it.getType('text/plain')).text(); if (txt.trim()) return pasteText(txt); }
+        }
+        if (files.length) { readShots(files); return; }
+      } else if (navigator.clipboard.readText) { const txt = await navigator.clipboard.readText(); if (txt.trim()) return pasteText(txt); }
+      toast('Nothing copied — tap Copy in the share sheet first');
+    } catch (e) { toast('Couldn’t read the clipboard — tap Allow Paste, or save the image and choose it'); }
+  }
+  function pasteText(txt) {
+    const p = SHOTS.parse(txt, Date.now(), CARDIO.healthType);
+    if (!p) { toast('Couldn’t find a workout in what you copied'); return; }
+    ui.shots = [shotRow(p, '')]; sheetShots();
+  }
+  /* A long-press → Paste into the text box can carry an image too. */
+  if (typeof document !== 'undefined') document.addEventListener('paste', (ev) => {
+    if (!ev.target || ev.target.id !== 'shotText') return;
+    const files = [...((ev.clipboardData && ev.clipboardData.files) || [])].filter((f) => f.type.startsWith('image/'));
+    if (files.length) { ev.preventDefault(); readShots(files); }
+  });
   function readShotText() {
     const box = document.getElementById('shotText'), txt = box ? box.value : '';
     const p = SHOTS.parse(txt, Date.now(), CARDIO.healthType);
@@ -539,8 +568,9 @@ const WPC = (ctx) => {
       case 'cd-paste-go': importText(document.getElementById('pasteBox').value); return true;
       case 'cd-guide': sheetGuide(); return true;
       case 'cd-shots': sheetShotStart(); return true;
-      case 'cd-shot-pick': pickShots(); return true;
+      case 'cd-shot-pick': ui.shotsKeep = !!(ui.shots && ui.shots.length && document.querySelector('.shotrow')); pickShots(); return true;
       case 'cd-shot-text': readShotText(); return true;
+      case 'cd-shot-clip': pasteShot(); return true;
       case 'cd-shot-rm': (ui.shots || []).splice(+t.dataset.i, 1); sheetShots(); return true;
       case 'cd-shot-save': saveShots(); return true;
       default: return false;
