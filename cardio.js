@@ -93,9 +93,11 @@ const CARDIO = (() => {
     const strength = state.history.filter((w) => dayKey(w.date) === key);
     const cardio = (state.cardio || []).filter((c) => dayKey(c.date) === key);
     const h = (state.health && state.health[key]) || null;
-    const appKcal = (list) => list.filter((x) => !x.sent && x.source !== 'health').reduce((t, x) => t + (x.kcal || 0), 0);
+    // Watch workouts are already inside Health's day total; count them only when that total isn't here.
+    const inHealth = (x) => x.source === 'health' || (x.source === 'watch' && h && h.kcal);
+    const appKcal = (list) => list.filter((x) => !x.sent && !inHealth(x)).reduce((t, x) => t + (x.kcal || 0), 0);
     const strengthKcal = strength.reduce((t, w) => t + (w.kcal || 0), 0);
-    const cardioKcal = cardio.filter((c) => c.source !== 'health').reduce((t, c) => t + (c.kcal || 0), 0);
+    const cardioKcal = cardio.filter((c) => !inHealth(c)).reduce((t, c) => t + (c.kcal || 0), 0);
     const extra = appKcal(strength) + appKcal(cardio);
     const healthKcal = h && h.kcal ? h.kcal : 0;
     return {
@@ -118,7 +120,7 @@ const CARDIO = (() => {
   /* ───────── Apple Health bridge ───────── */
   const HEALTH_TYPES = [
     [/walk/i, 'walk'], [/run/i, 'run'], [/hik/i, 'hike'], [/cycl|bik/i, 'cycle'], [/ellip/i, 'elliptical'], [/row/i, 'rower'],
-    [/stair/i, 'stairs'], [/swim/i, 'swim'], [/high intensity|hiit|interval/i, 'hiit'], [/jump rope/i, 'jumprope'], [/strength|weight/i, 'strength'], [/golf/i, 'golf'], [/yoga|pilates|flexibility|mind/i, 'yoga'],
+    [/stair/i, 'stairs'], [/swim/i, 'swim'], [/high intensity|hiit|interval/i, 'hiit'], [/jump rope/i, 'jumprope'], [/strength|weight|functional|core training|cross ?train/i, 'strength'], [/cooldown|stretch/i, 'yoga'], [/mixed cardio/i, 'hiit'], [/golf/i, 'golf'], [/yoga|pilates|flexibility|mind/i, 'yoga'],
     [/basketball/i, 'basketball'], [/pickleball/i, 'pickleball'], [/table tennis|tennis|badminton/i, 'tennis'], [/soccer/i, 'soccer'],
     [/football|rugby/i, 'football'], [/volleyball/i, 'volleyball'], [/baseball|softball|cricket/i, 'baseball'], [/racquet|squash|paddle/i, 'racquet'],
     [/hockey|lacrosse/i, 'hockey'], [/boxing/i, 'boxing'], [/martial|wrestling|kickbox/i, 'martial'], [/climb/i, 'climbing'],
@@ -168,30 +170,37 @@ const CARDIO = (() => {
     if (parsed.miles) h.miles = parsed.miles;
     h.syncedAt = now;
     state.healthSyncedAt = now;
-    let added = 0;
-    for (const w of parsed.workouts) {
-      const dup = state.cardio.some((c) => c.source === 'health' && c.type === w.type && Math.abs(c.date - w.start) < 120000);
-      if (dup) continue;
-      // A session typed in by hand on the same day with a similar length is the same workout: keep the Watch's numbers.
-      const twin = state.cardio.find((c) => c.source !== 'health' && c.type === w.type && dayKey(c.date) === dayKey(w.start)
+    const { added } = addWorkouts(state, parsed.workouts, units, 'health');
+    return { day: parsed.day, added };
+  }
+
+  /**
+   * Add Watch workouts (from the Shortcut, the iPhone app or a screenshot). Items: { type, label, start, dur, kcal, miles, hr?, img? }.
+   * Skips ones already here; a session typed in by hand on the same day with a similar length is the same workout, so it takes the Watch's numbers.
+   */
+  function addWorkouts(state, list, units, source = 'health') {
+    state.cardio = state.cardio || [];
+    const fromWatch = (c) => c.source === 'health' || c.source === 'watch';
+    let added = 0, dupes = 0;
+    for (const w of list) {
+      if (state.cardio.some((c) => fromWatch(c) && c.type === w.type && Math.abs(c.date - w.start) < 120000)) { dupes++; continue; }
+      const dist = w.miles ? Math.round(metersToUnit(w.miles * MI, units) * 100) / 100 : 0;
+      const extra = { ...(w.hr ? { hr: w.hr } : {}), ...(w.img ? { img: w.img } : {}) };
+      const twin = state.cardio.find((c) => !fromWatch(c) && c.type === w.type && dayKey(c.date) === dayKey(w.start)
         && w.dur > 0 && Math.abs(c.dur - w.dur) <= Math.max(300, w.dur * 0.25));
       if (twin) {
-        Object.assign(twin, { date: w.start, dur: w.dur, kcal: w.kcal || twin.kcal, label: w.label, source: 'health',
-          dist: w.miles ? Math.round(metersToUnit(w.miles * MI, units) * 100) / 100 : twin.dist });
+        Object.assign(twin, { date: w.start, dur: w.dur, kcal: w.kcal || twin.kcal, label: w.label, source, dist: dist || twin.dist }, extra);
         added++; continue;
       }
-      if (!w.kcal && w.dur) {                              // no calories sent (e.g. a walk) → estimate from pace and body weight
+      if (!w.kcal && w.dur) {                              // no calories (e.g. a walk) → estimate from pace and body weight
         const mph = w.miles ? w.miles / (w.dur / 3600) : 0, s = state.settings || {};
         w.kcal = kcalFor(metFor(w.type, mph), toKg(s.weight || (units === 'kg' ? 75 : 165), units), w.dur);
       }
-      state.cardio.unshift({
-        id: Math.random().toString(36).slice(2, 10), type: w.type, label: w.label, date: w.start, dur: w.dur,
-        dist: w.miles ? Math.round(metersToUnit(w.miles * MI, units) * 100) / 100 : 0, kcal: w.kcal, source: 'health',
-      });
+      state.cardio.unshift({ id: Math.random().toString(36).slice(2, 10), type: w.type, label: w.label, date: w.start, dur: w.dur, dist, kcal: w.kcal, source, ...extra });
       added++;
     }
     state.cardio.sort((a, b) => b.date - a.date);
-    return { day: parsed.day, added };
+    return { added, dupes };
   }
 
   /** shortcuts:// link that hands a finished session to a user-made "Will Power Log Workout" Shortcut. */
@@ -204,7 +213,7 @@ const CARDIO = (() => {
     return `shortcuts://run-shortcut?name=${encodeURIComponent(name)}&input=text&text=${encodeURIComponent(payload)}`;
   }
 
-  return { TYPES, TYPE_NAME, metFor, kcalFor, toKg, haversine, stepMeters, dayKey, distUnit, metersToUnit, unitToMeters, mphFrom, dailyTotals, lastDays, parseHealthLink, mergeHealth, sendToHealthUrl, healthType, MI };
+  return { TYPES, TYPE_NAME, metFor, kcalFor, toKg, haversine, stepMeters, dayKey, distUnit, metersToUnit, unitToMeters, mphFrom, dailyTotals, lastDays, parseHealthLink, mergeHealth, addWorkouts, sendToHealthUrl, healthType, MI };
 })();
 
 if (typeof module !== 'undefined') module.exports = CARDIO;

@@ -832,7 +832,7 @@
       </details>`; } }))
       .concat(cardio.map((c) => ({ t: c.date, html: () => `
       <div class="hist cardio-row">
-        <span><b>${esc(c.label || CARDIO.TYPE_NAME[c.type] || 'Cardio')}</b>${c.source === 'health' ? ' <span class="badge">Apple Health</span>' : ''}
+        <span>${c.img ? `<img class="cthumb" src="${c.img}" alt="">` : ''}<b>${esc(c.label || CARDIO.TYPE_NAME[c.type] || 'Cardio')}</b>${c.source === 'health' ? ' <span class="badge">Apple Health</span>' : c.source === 'watch' ? ' <span class="badge">Screenshot</span>' : ''}
           <small>${fmtDate(c.date)} · ${fmtClock(c.dur)}${c.dist ? ` · ${c.dist} ${CARDIO.distUnit(state.settings.units)}` : ''}</small></span>
         <span class="vol">${fmtNum(c.kcal || 0)}<small>kcal</small></span>
         <button class="link danger" data-act="cd-del" data-id="${c.id}">Delete</button>
@@ -1078,6 +1078,7 @@
       <p class="muted">Add something you did that never made it into the app — today or any earlier day.</p>
       <button class="pick" data-act="cd-manual"><b>Run, walk, bike or other cardio</b><small>Pick the activity, minutes, distance and the day</small></button>
       <button class="pick" data-act="cd-manual-sport"><b>Sport or activity</b><small>Golf, basketball, tennis, pickleball, soccer, climbing, yoga and more</small></button>
+      <button class="pick" data-act="cd-shots"><b>From a screenshot</b><small>Runs, walks and other workouts from your Apple Watch — pick screenshots from the Fitness app and it reads the numbers</small></button>
       <button class="pick" data-act="log-strength"><b>Strength workout</b><small>Pick exercises and enter sets, reps and weight for any day</small></button>`);
   }
 

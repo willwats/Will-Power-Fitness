@@ -183,6 +183,103 @@ const WPC = (ctx) => {
   }
   if (NATIVE) document.addEventListener('visibilitychange', () => { if (!document.hidden) nativeSync(false); });
 
+  /* ───────── workouts from screenshots (Apple Fitness / Watch summary) ───────── */
+  const pad = (n) => String(n).padStart(2, '0');
+  const hhmm = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  /** A parsed screenshot → an editable row in the user's units. */
+  function shotRow(p, thumb) {
+    const now = Date.now(), start = p && p.start ? p.start : now - 30 * 60000;
+    let dist = p && p.dist ? p.dist : 0;
+    if (dist && p.distUnit && p.distUnit !== du()) dist = p.distUnit === 'km' ? dist / 1.609344 : dist * 1.609344;
+    return { ok: !!(p && (p.dur || p.kcal)), label: (p && p.label) || '', type: (p && p.type && CARDIO.TYPE_NAME[p.type] ? p.type : 'other'),
+      day: CARDIO.dayKey(start), time: hhmm(start), min: p && p.dur ? Math.round(p.dur / 6) / 10 : '', kcal: p && p.kcal ? p.kcal : '',
+      dist: dist ? Math.round(dist * 100) / 100 : '', hr: p && p.hr ? p.hr : 0, thumb: thumb || '', sec: p && p.dur ? p.dur : 0 };
+  }
+  function sheetShotStart() {
+    openSheet('Add from a screenshot', `
+      <p class="muted">Pick screenshots of workouts from the <b>Fitness</b> app or your Apple Watch summary (the screen with the workout name, date, time and calories). You can pick several at once, and you check everything before it's saved.</p>
+      <button class="primary big" data-act="cd-shot-pick">Choose screenshots</button>
+      <details class="shot-paste"><summary>Or paste the text instead</summary>
+        <p class="muted small">In Photos, open the screenshot, press and hold the text, tap <b>Select All</b>, then <b>Copy</b> and paste it here.</p>
+        <textarea id="shotText" rows="5" placeholder="Outdoor Run&#10;Dec 8, 2026, 6:02–6:38 AM&#10;Workout Time 0:35:12  Distance 3.51MI&#10;Active Calories 412CAL"></textarea>
+        <button class="pill on" data-act="cd-shot-text">Read text</button>
+      </details>`);
+  }
+  function pickShots() {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.display = 'none';
+    inp.addEventListener('change', () => { const files = [...(inp.files || [])]; inp.remove(); if (files.length) readShots(files); });
+    document.body.appendChild(inp); inp.click();
+  }
+  function shotProgress(i, n, p) {
+    const el = document.getElementById('shotProg');
+    if (el) el.innerHTML = `Reading screenshot ${i + 1} of ${n}… ${Math.round(p * 100)}%<div class="bar"><i style="width:${Math.round(((i + p) / n) * 100)}%"></i></div>`;
+  }
+  async function readShots(files) {
+    openSheet('Reading screenshots', `<p class="muted small">The first time takes a little longer while the text reader downloads. Nothing leaves your phone.</p><div id="shotProg" class="shotprog">Starting…</div>`);
+    const rows = [];
+    for (let i = 0; i < files.length; i++) {
+      shotProgress(i, files.length, 0);
+      try {
+        const r = await SHOTS.ocr(files[i], (p) => shotProgress(i, files.length, p));
+        rows.push(shotRow(SHOTS.parse(r.text, Date.now(), CARDIO.healthType), r.thumb));
+      } catch (e) {
+        let th = ''; try { th = SHOTS.thumb(await SHOTS.loadImage(files[i])); } catch (_) { /* not an image */ }
+        rows.push({ ...shotRow(null, th), err: e.message || 'Could not read it' });
+      }
+    }
+    ui.shots = rows; sheetShots();
+  }
+  function readShotText() {
+    const box = document.getElementById('shotText'), txt = box ? box.value : '';
+    const p = SHOTS.parse(txt, Date.now(), CARDIO.healthType);
+    if (!p) { toast('Couldn’t find a workout in that text'); return; }
+    ui.shots = [shotRow(p, '')]; sheetShots();
+  }
+  function sheetShots() {
+    const rows = ui.shots || [], today = CARDIO.dayKey(Date.now());
+    const opts = (cur) => [['Cardio', CARDIO.TYPES.filter((t) => !t.sport)], ['Sports & activities', CARDIO.TYPES.filter((t) => t.sport)]]
+      .map(([g, list]) => `<optgroup label="${g}">${list.map((t) => `<option value="${t.id}" ${t.id === cur ? 'selected' : ''}>${t.name}</option>`).join('')}</optgroup>`).join('');
+    openSheet(rows.length > 1 ? `Check ${rows.length} workouts` : 'Check the workout', `
+      ${rows.length ? '' : '<p class="empty">Nothing left to add.</p>'}
+      ${rows.map((r, i) => `<div class="card shotrow" data-i="${i}">
+        <div class="row gap">${r.thumb ? `<img class="shotthumb" src="${r.thumb}" alt="">` : ''}
+          <div class="grow"><b>${esc(r.label || typeName(r.type))}</b>
+            <small class="${r.ok ? 'muted' : 'attn-note'}">${r.err ? esc(r.err) + ' — fill it in below.' : r.ok ? `Read from the screenshot${r.hr ? ` · avg ${r.hr} bpm` : ''}. Fix anything that’s off.` : 'Couldn’t read the numbers — fill them in below.'}</small></div>
+          <button class="link danger" data-act="cd-shot-rm" data-i="${i}">Remove</button></div>
+        <div class="field"><label>Activity</label><select data-shot="type" data-i="${i}">${opts(r.type)}</select></div>
+        <div class="grid2">
+          <div class="field"><label>Day</label><input type="date" data-shot="day" data-i="${i}" value="${r.day}" max="${today}"></div>
+          <div class="field"><label>Start</label><input type="time" data-shot="time" data-i="${i}" value="${r.time}"></div>
+        </div>
+        <div class="grid3">
+          <div class="field"><label>Minutes</label><input type="number" inputmode="decimal" min="1" data-shot="min" data-i="${i}" value="${r.min}"></div>
+          <div class="field"><label>Calories</label><input type="number" inputmode="numeric" min="0" data-shot="kcal" data-i="${i}" value="${r.kcal}" placeholder="auto"></div>
+          <div class="field"><label>${du()}</label><input type="number" inputmode="decimal" min="0" step="0.01" data-shot="dist" data-i="${i}" value="${r.dist}" placeholder="—"></div>
+        </div>
+      </div>`).join('')}
+      <div class="row gap wrap">
+        ${rows.length ? `<button class="pill on" data-act="cd-shot-save">Save ${rows.length > 1 ? `all ${rows.length}` : 'workout'}</button>` : ''}
+        <button class="pill" data-act="cd-shot-pick">Add more screenshots</button>
+        <button class="pill" data-act="close-sheet">Cancel</button>
+      </div>`);
+  }
+  function saveShots() {
+    const rows = ui.shots || [], list = [];
+    for (const r of rows) {
+      const min = num(r.min);
+      if (!(min > 0)) { toast('Enter the minutes for each workout'); return; }
+      const start = new Date(`${r.day}T${r.time || '12:00'}:00`).getTime();
+      if (!Number.isFinite(start)) { toast('Check the day and start time'); return; }
+      const d = num(r.dist);
+      list.push({ type: r.type, label: r.label && CARDIO.healthType(r.label) === r.type ? r.label : '', start, dur: r.sec && Math.abs(r.sec / 60 - min) < 0.1 ? r.sec : Math.round(min * 60),
+        kcal: Math.round(num(r.kcal)), miles: d > 0 ? (du() === 'km' ? d / 1.609344 : d) : 0, hr: r.hr || 0, img: r.thumb || '' });
+    }
+    const res = CARDIO.addWorkouts(S(), list, U(), 'watch');
+    ui.shots = null; ctx.save(); closeSheet(); ctx.render();
+    toast(res.added ? `Added ${res.added} workout${res.added > 1 ? 's' : ''}${res.dupes ? ` · ${res.dupes} already here` : ''}` : 'Those workouts are already here');
+  }
+
   /* ───────── Apple Health bridge ───────── */
   function importText(text) {
     const parsed = CARDIO.parseHealthLink(text, U());
@@ -350,6 +447,7 @@ const WPC = (ctx) => {
       <p class="muted small">${NATIVE ? 'Reads your calories, steps, workouts and activity rings straight from Apple Health. It also refreshes whenever you open the app.' : 'Pull in walks and workouts you didn’t log here — plus your day’s total calories and steps — with a one-time Shortcut.'}</p>
       <div class="row gap wrap">
         <button class="pill on" data-act="cd-sync">Sync Apple Health</button>
+        <button class="pill" data-act="cd-shots">Add from screenshot</button>
         ${NATIVE ? '' : `<button class="pill ${ui.awaiting ? 'on attn' : ''}" data-act="cd-paste">Paste from clipboard</button>
         <button class="pill ghost" data-act="cd-guide">Setup guide</button>`}
       </div>
@@ -363,11 +461,11 @@ const WPC = (ctx) => {
     if (!list.length) return '';
     return `<section class="card"><h2>Recent cardio</h2>${list.map((c) => `
       <div class="citem">
-        <div><b>${esc(typeName(c.type))}</b>${c.source === 'health' ? ' <span class="badge">Apple Health</span>' : c.sent ? ' <span class="badge">In Health</span>' : ''}
+        <div>${c.img ? `<img class="cthumb" src="${c.img}" alt="">` : ''}<b>${esc(c.label || typeName(c.type))}</b>${c.source === 'health' ? ' <span class="badge">Apple Health</span>' : c.source === 'watch' ? ' <span class="badge">Screenshot</span>' : c.sent ? ' <span class="badge">In Health</span>' : ''}
           <small>${fmtDate(c.date)} · ${fmtClock(c.dur)}${c.dist ? ` · ${c.dist} ${du()}` : ''}</small></div>
         <div class="r"><b>${fmtNum(c.kcal || 0)}</b><small>kcal</small></div>
         <div class="acts">
-          ${c.source !== 'health' && !c.sent ? `<button class="link" data-act="cd-send" data-id="${c.id}">Send to Health</button>` : ''}
+          ${c.source !== 'health' && c.source !== 'watch' && !c.sent ? `<button class="link" data-act="cd-send" data-id="${c.id}">Send to Health</button>` : ''}
           <button class="link danger" data-act="cd-del" data-id="${c.id}">Delete</button>
         </div>
       </div>`).join('')}</section>`;
@@ -440,10 +538,16 @@ const WPC = (ctx) => {
         return true;
       case 'cd-paste-go': importText(document.getElementById('pasteBox').value); return true;
       case 'cd-guide': sheetGuide(); return true;
+      case 'cd-shots': sheetShotStart(); return true;
+      case 'cd-shot-pick': pickShots(); return true;
+      case 'cd-shot-text': readShotText(); return true;
+      case 'cd-shot-rm': (ui.shots || []).splice(+t.dataset.i, 1); sheetShots(); return true;
+      case 'cd-shot-save': saveShots(); return true;
       default: return false;
     }
   }
   function input(t) {
+    if (t.dataset && t.dataset.shot && ui.shots) { const r = ui.shots[+t.dataset.i]; if (r) r[t.dataset.shot] = t.value; return true; }
     const d = ui.cdraft;
     if (!d || !t.id || t.id.slice(0, 2) !== 'cl') return false;
     if (t.id === 'clKcal') { d.kedit = true; return true; }
@@ -457,6 +561,7 @@ const WPC = (ctx) => {
     if (t.id === 'gpsToggle') { ui.cgps = t.checked; return true; }
     if (t.id === 'cdWeight') { const v = num(t.value); if (v >= 30) { S().settings.weight = v; ctx.save(); } return true; }
     if (t.id === 'clType') { input(t); return true; }
+    if (t.dataset && t.dataset.shot) { input(t); return true; }
     return false;
   }
 

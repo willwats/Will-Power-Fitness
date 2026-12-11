@@ -40,6 +40,11 @@ No account, no backend, no build step — it's a static web app that runs entire
 3. In the repo go to **Settings → Pages**, set **Source** to *Deploy from a branch*, choose **main** and **/ (root)**, then **Save**.
 4. After a minute your app is live at `https://<your-username>.github.io/will-power-fitness/`.
 
+
+### Workouts from screenshots
+
+**History → Log a workout → From a screenshot** (or **Cardio → Add from screenshot**) reads Apple Fitness / Apple Watch workout screenshots: pick one or several, and `shots.js` finds the workout name, date and start time, workout time, active calories, distance and average heart rate. Each one opens in a check screen (activity, day, start, minutes, calories, distance) before saving. Text is read on the phone with Tesseract.js, which downloads once from jsDelivr the first time; the image is not uploaded anywhere. Dark screenshots are flipped to dark-on-white using each pixel's brightest colour channel so the coloured numbers read cleanly. A small thumbnail is kept with the workout. You can also paste text copied from the screenshot with Live Text. Screenshot workouts count toward recovery, calories and the calendar, merge with a hand-logged twin, and are skipped if the same workout is already here.
+
 ### Install it on your phone
 
 - **iPhone (Safari):** open the URL → Share → **Add to Home Screen**.

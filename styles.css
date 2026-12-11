@@ -543,3 +543,13 @@ body.restdone #main::before { content: ''; position: fixed; inset: 0; pointer-ev
 
 .stackbox{min-width:0}
 .sizebox .pills{margin:8px 0 12px}
+.shotrow { padding: 12px; margin: 10px 0; }
+.shotrow .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.shotthumb { width: 54px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); flex: none; }
+.shotprog { margin: 14px 0; font-weight: 600; }
+.shotprog .bar { height: 8px; border-radius: 6px; background: var(--line); margin-top: 8px; overflow: hidden; }
+.shotprog .bar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.shot-paste { margin-top: 14px; }
+.shot-paste summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+.shot-paste textarea { width: 100%; margin: 8px 0; }
+.citem img.cthumb, .hist img.cthumb { width: 28px; height: 38px; object-fit: cover; border-radius: 5px; margin-right: 8px; vertical-align: middle; }
