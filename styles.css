@@ -568,3 +568,16 @@ body.restdone #main::before { content: ''; position: fixed; inset: 0; pointer-ev
 .shot-steps { margin: 0 0 6px; padding-left: 1.3em; color: var(--muted); font-size: .86rem; line-height: 1.45; }
 .shot-steps li { margin: 3px 0; }
 .shot-steps b { color: var(--text); }
+
+/* reorder grip + swipe-left to remove */
+.xwrap { position: relative; border-radius: var(--radius); }
+.xwrap::before { content: 'Remove 🗑'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 22px; border-radius: var(--radius); background: var(--hot); color: #fff; font-weight: 700; opacity: var(--sw, 0); pointer-events: none; }
+.xwrap .ex { position: relative; touch-action: pan-y; }
+.xwrap.shifty { transition: transform .18s ease; }
+.xwrap.dragging { z-index: 20; transition: none; box-shadow: 0 12px 32px rgba(0,0,0,.45); transform-origin: center; }
+.xwrap.dragging .ex { opacity: .96; outline: 2px solid var(--accent); }
+.xwrap.swiping .ex { user-select: none; }
+.grip { touch-action: none; cursor: grab; text-align: center; color: var(--muted); letter-spacing: 2px; font-size: 1rem; line-height: 1; padding: 4px 0 10px; margin: -6px -6px 0; user-select: none; -webkit-user-select: none; }
+.grip:active { cursor: grabbing; color: var(--accent); }
+.toast .link { margin-left: 10px; color: var(--accent); font-weight: 700; }
+.toast { pointer-events: auto; }

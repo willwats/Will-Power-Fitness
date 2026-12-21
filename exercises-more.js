@@ -5,6 +5,7 @@
     // ── chest ──
     ['Decline Bench Press', 'chest', ['barbell', 'bench'], 2, 'Bench set to a slight decline; lower to the lower chest and press up.', ['triceps', 'shoulders'], 'Barbell Bench Press'],
     ['Dumbbell Decline Chest Press', 'chest', ['dumbbell', 'bench'], 2, 'Slight decline, dumbbells over the lower chest; press and squeeze.', ['triceps', 'shoulders'], 'Dumbbell Bench Press'],
+    ['Arnold Bench Press', 'chest', ['dumbbell', 'bench'], 2, 'Start with palms facing you over your chest; rotate your palms forward as you press up, and reverse on the way down.', ['shoulders', 'triceps'], 'Dumbbell Bench Press'],
     ['Feet-Up Bench Press', 'chest', ['barbell', 'bench'], 2, 'Lift your feet onto the bench to flatten your back and keep the work on the chest.', ['triceps', 'shoulders'], 'Barbell Bench Press'],
     ['Smith Machine Incline Bench Press', 'chest', ['smith', 'bench'], 1, 'Bench at ~30°; lower to the upper chest and press straight up.', ['shoulders', 'triceps'], 'Incline Barbell Press'],
     ['Cable Chest Press', 'chest', ['cable'], 1, 'Split stance, press the handles forward and squeeze your chest at the front.', ['triceps', 'shoulders'], 'Band Chest Press'],

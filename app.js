@@ -623,6 +623,7 @@
         ${wb[r] !== undefined ? `<p class="rlab"><b>B</b> ${esc(EX_BY_ID[b.exId].name)}</p>${setRow(b, ib, wb[r], r + 1)}` : ''}</div>`;
     }
     return `<article class="ex ss ssgroup" data-i="${ia}">
+      <div class="grip" role="button" aria-label="Drag to reorder" title="Drag to reorder"><span aria-hidden="true">⋮⋮⋮</span></div>
       <header class="sshd"><span class="badge ss-badge">Superset ${a.ss}</span><span class="muted small">Do A, then B straight away — rest after each round.</span></header>
       <div class="sspair">${blocks}</div>
       ${warm}${rr}
@@ -637,8 +638,8 @@
     let out = '';
     for (let k = 0; k < w.exercises.length; k++) {
       const en = w.exercises[k], nx = w.exercises[k + 1];
-      if (en.ss && en.ssPos === 1 && nx && nx.ss === en.ss && nx.ssPos === 2) { out += ssCard(en, k, nx, k + 1); k++; }
-      else out += entryCard(en, k);
+      if (en.ss && en.ssPos === 1 && nx && nx.ss === en.ss && nx.ssPos === 2) { out += `<div class="xwrap" data-i="${k}" data-n="2">${ssCard(en, k, nx, k + 1)}</div>`; k++; }
+      else out += `<div class="xwrap" data-i="${k}" data-n="1">${entryCard(en, k)}</div>`;
     }
     return out;
   }
@@ -650,6 +651,7 @@
     const rows = entry.sets.map((st, j) => setRow(entry, i, j, st.warm ? 'W' : ++wn)).join('');
     return `
       <article class="ex ${entry.ss ? 'ss' : ''}" data-i="${i}">
+        <div class="grip" role="button" aria-label="Drag to reorder" title="Drag to reorder"><span aria-hidden="true">⋮⋮⋮</span></div>
         <header>
           <div class="hd-text"><h3>${esc(ex.name)}</h3>
           ${entry.ss ? `<span class="badge ss-badge">Superset ${entry.ss} · ${entry.ssPos}/2</span>` : ''}
@@ -1301,11 +1303,12 @@
   }
   setInterval(tick, 500);
 
-  function toast(msg) {
+  function toast(msg, undo) {
     const t = $('#toast');
-    t.textContent = msg; t.hidden = false;
+    if (undo) t.innerHTML = `${esc(msg)} <button class="link" data-act="undo-remove">Undo</button>`; else t.textContent = msg;
+    t.hidden = false;
     clearTimeout(toast.t);
-    toast.t = setTimeout(() => { t.hidden = true; }, 2200);
+    toast.t = setTimeout(() => { t.hidden = true; }, undo ? 5000 : 2200);
   }
 
   /* ───────────── actions ───────────── */
@@ -1552,6 +1555,13 @@
         w.exercises.splice(i, 1);
         if (!w.exercises.length) state.current = null;
         save(); render(); break;
+      case 'undo-remove': {
+        const u = ui.undo; if (!u) break;
+        if (!state.current) state.current = u.w;
+        state.current.exercises.splice(Math.min(u.at, state.current.exercises.length), 0, ...u.items);
+        ui.undo = null; $('#toast').hidden = true;
+        save(); render(); break;
+      }
       case 'swap':
         if (w.exercises[i].sets.some((x) => x.done) && !confirm('This exercise has logged sets. Swapping it will clear them. Continue?')) break;
         sheetSwap(i); break;
@@ -1707,6 +1717,89 @@
       default: if (!C.act(act, t) && !B.act(act, t) && !P.act(act, t)) T.act(act, t); break;
     }
   }
+
+  /* ───────────── reorder (drag the ⋮⋮⋮ grip) and swipe-left to remove ───────────── */
+  function moveUnit(from, to) {
+    const w = state.current, wraps = $$('#main .xwrap');
+    const units = wraps.map((el) => w.exercises.slice(+el.dataset.i, +el.dataset.i + +el.dataset.n));
+    units.splice(to, 0, units.splice(from, 1)[0]);
+    w.exercises = units.flat();
+    save(); render();
+  }
+  function removeUnit(wrap) {
+    const w = state.current, at = +wrap.dataset.i, n = +wrap.dataset.n;
+    const items = w.exercises.slice(at, at + n);
+    if (items.some((e) => e.sets.some((x) => x.done)) && !confirm(n > 1 ? 'These exercises have logged sets. Remove both?' : 'This exercise has logged sets. Remove it?')) return false;
+    items.forEach((e) => ssUnlink(e));
+    w.exercises.splice(at, n);
+    ui.undo = { w, items, at };
+    const names = items.map((e) => EX_BY_ID[e.exId].name).join(' + ');
+    if (!w.exercises.length) state.current = null;
+    save(); render(); toast(`Removed ${names}`, true);
+    return true;
+  }
+  let drag = null, swipe = null;
+  const noClick = () => { const h = (e) => { e.stopPropagation(); e.preventDefault(); }; document.addEventListener('click', h, true); setTimeout(() => document.removeEventListener('click', h, true), 0); };
+  document.addEventListener('pointerdown', (ev) => {
+    if (ui.tab !== 'train' || !state.current || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+    const wrap = ev.target.closest('#main .xwrap'); if (!wrap) return;
+    if (ev.target.closest('.grip')) {
+      const wraps = $$('#main .xwrap'), from = wraps.indexOf(wrap), rects = wraps.map((el) => el.getBoundingClientRect());
+      const gap = wraps.length > 1 ? Math.abs((from ? rects[from].top - rects[from - 1].bottom : rects[1].top - rects[0].bottom)) : 0;
+      drag = { wrap, wraps, from, to: from, rects, gap, y0: ev.clientY, s0: window.scrollY, id: ev.pointerId, y: ev.clientY, grip: ev.target.closest('.grip') };
+      drag.grip.setPointerCapture(ev.pointerId);
+      wrap.classList.add('dragging'); wraps.forEach((el) => { if (el !== wrap) el.classList.add('shifty'); });
+      ev.preventDefault(); dragLoop(); return;
+    }
+    if (ev.target.closest('input, select, textarea')) return;
+    swipe = { wrap, art: wrap.querySelector('.ex'), x0: ev.clientX, y0: ev.clientY, dx: 0, on: false, id: ev.pointerId };
+  });
+  function dragLoop() {
+    if (!drag) return;
+    const d = drag, vh = window.innerHeight;
+    if (d.y < 90) window.scrollBy(0, -14); else if (d.y > vh - 90) window.scrollBy(0, 14);
+    const dy = d.y - d.y0 + (window.scrollY - d.s0), r = d.rects[d.from], h = r.height + d.gap;
+    d.wrap.style.transform = `translateY(${dy}px)`;
+    const mid = r.top + r.height / 2 + dy; let to = d.from;
+    d.wraps.forEach((el, k) => {
+      if (k === d.from) return;
+      const c = d.rects[k].top + d.rects[k].height / 2;
+      let sh = 0; if (k < d.from && c > mid) { sh = h; to = Math.min(to, k); } else if (k > d.from && c < mid) { sh = -h; to = Math.max(to, k); }
+      el.style.transform = sh ? `translateY(${sh}px)` : '';
+    });
+    d.to = to; requestAnimationFrame(dragLoop);
+  }
+  document.addEventListener('pointermove', (ev) => {
+    if (drag && ev.pointerId === drag.id) { drag.y = ev.clientY; return; }
+    const s = swipe; if (!s || ev.pointerId !== s.id) return;
+    const dx = ev.clientX - s.x0, dy = ev.clientY - s.y0;
+    if (!s.on) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }          // it's a scroll
+      if (dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.5) { s.on = true; s.wrap.classList.add('swiping'); try { s.wrap.setPointerCapture(s.id); } catch (e) { /* ignore */ } }
+      else return;
+    }
+    s.dx = Math.min(0, dx); s.art.style.transform = `translateX(${s.dx}px)`;
+    s.wrap.style.setProperty('--sw', Math.min(1, -s.dx / 90));
+  });
+  function endPointer(ev) {
+    if (drag && ev.pointerId === drag.id) {
+      const d = drag; drag = null;
+      $$('#main .xwrap').forEach((el) => { el.classList.remove('shifty', 'dragging'); el.style.transform = ''; });
+      noClick();
+      if (d.to !== d.from && ev.type === 'pointerup') moveUnit(d.from, d.to);
+      return;
+    }
+    const s = swipe; if (!s || ev.pointerId !== s.id) return; swipe = null;
+    if (!s.on) return;
+    noClick(); s.wrap.classList.remove('swiping');
+    const far = -s.dx > Math.min(110, s.wrap.offsetWidth * 0.35);
+    if (far && ev.type === 'pointerup') {
+      s.art.style.transition = 'transform .16s ease-out'; s.art.style.transform = `translateX(-110%)`;
+      setTimeout(() => { if (!removeUnit(s.wrap)) { s.art.style.transform = ''; s.wrap.style.setProperty('--sw', 0); } }, 150);
+    } else { s.art.style.transition = 'transform .15s ease-out'; s.art.style.transform = ''; s.wrap.style.setProperty('--sw', 0); setTimeout(() => { s.art.style.transition = ''; }, 170); }
+  }
+  document.addEventListener('pointerup', endPointer);
+  document.addEventListener('pointercancel', endPointer);
 
   /* ───────────── events ───────────── */
   document.addEventListener('click', (ev) => {
