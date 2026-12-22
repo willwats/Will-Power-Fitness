@@ -197,23 +197,26 @@ const WPC = (ctx) => {
   }
   const ICON_PHOTOS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4.5 17l5-5 3.5 3.5 2.5-2.5 4 4"/></svg>';
   const ICON_PASTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2.5"/><path d="M9.5 4.5V3.5h5v1"/><path d="M9 11h6M9 14.5h6M9 18h3.5"/></svg>';
+  const ICON_WATCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6" width="11" height="12" rx="3.5"/><path d="M9 6l.6-2.6h4.8L15 6M9 18l.6 2.6h4.8L15 18"/><path d="M12 9.5V12l1.7 1.2"/></svg>';
+  const ICON_CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const PASTE_SUB = 'Copied from Fitness → Share → Copy';
   function sheetShotStart() {
     openSheet('Add a Watch workout', `
-      <p class="muted small">Bring in a run, walk or any workout from the Fitness app. You check the numbers before anything is saved.</p>
-      <div class="shot-tiles">
-        <button class="shot-tile" data-act="cd-shot-pick">${ICON_PHOTOS}<b>From Photos</b><small>Pick one or more screenshots</small></button>
-        <button class="shot-tile" data-act="cd-shot-clip">${ICON_PASTE}<b>Paste copied</b><small>From Fitness → Share → Copy</small></button>
-      </div>
-      <ol class="shot-steps">
-        <li>In <b>Fitness</b>, open the workout and tap <b>Share</b> <span aria-hidden="true">⤴︎</span></li>
-        <li>Tap <b>Copy</b>, then come back here</li>
-        <li>Tap <b>Paste copied</b>, then <b>Paste</b> on the little bubble your iPhone shows (it asks so apps can't read your clipboard on their own)</li>
-      </ol>
-      <details class="shot-paste"><summary>Paste text instead</summary>
-        <p class="muted small">In Photos, open the screenshot, press and hold the text, tap <b>Select All</b> → <b>Copy</b>, then paste it here.</p>
-        <textarea id="shotText" rows="4" placeholder="Outdoor Run&#10;Dec 8, 2026, 6:02–6:38 AM&#10;Workout Time 0:35:12  Distance 3.51MI&#10;Active Calories 412CAL"></textarea>
-        <button class="pill on" data-act="cd-shot-text">Read text</button>
-      </details>`);
+      <div class="wi">
+        <div class="wi-hero"><span class="wi-ic">${ICON_WATCH}</span><div><h4>Import from Apple Fitness</h4><p>Runs, walks or any Watch workout. You review the numbers before anything is saved.</p></div></div>
+        <ol class="wi-flow" aria-label="Steps">
+          <li><i>1</i><span>Share</span></li><li><i>2</i><span>Copy</span></li><li><i>3</i><span>Paste</span></li>
+        </ol>
+        <button class="wi-cta" data-act="cd-shot-clip">${ICON_PASTE}<span><b>Paste workout</b><small>${PASTE_SUB}</small></span>${ICON_CHEV}</button>
+        <div class="wi-or"><span>or</span></div>
+        <button class="wi-alt" data-act="cd-shot-pick">${ICON_PHOTOS}<span><b>Choose screenshots</b><small>Pick one or more from Photos</small></span>${ICON_CHEV}</button>
+        <p class="wi-note">In Fitness, open the workout, tap <b>Share</b> <span aria-hidden="true">⤴︎</span>, then <b>Copy</b>. Back here, tap <b>Paste workout</b> and confirm the small <b>Paste</b> prompt. That prompt is Apple’s privacy check, so apps can’t read your clipboard on their own. Everything is read on your phone.</p>
+        <details class="shot-paste"><summary>Paste text manually</summary>
+          <p class="muted small">Long-press the text box and choose Paste. It reads automatically.</p>
+          <textarea id="shotText" rows="4" placeholder="Outdoor Run&#10;Dec 8, 2026, 6:02–6:38 AM&#10;Workout Time 0:35:12  Distance 3.51MI&#10;Active Calories 412CAL"></textarea>
+          <button class="pill on" data-act="cd-shot-text">Read text</button>
+        </details>
+      </div>`);
   }
   function pickShots() {
     const inp = document.createElement('input');
@@ -244,7 +247,7 @@ const WPC = (ctx) => {
   async function pasteShot() {
     if (!navigator.clipboard) { toast('Pasting isn’t available here — save the image and choose it instead'); return; }
     const tile = document.querySelector('[data-act="cd-shot-clip"]');
-    const wait = setTimeout(() => { if (tile) { tile.classList.add('waiting'); tile.querySelector('b').textContent = 'Tap “Paste”'; tile.querySelector('small').textContent = 'in the bubble above this button'; } }, 250);
+    const wait = setTimeout(() => { if (tile) { tile.classList.add('waiting'); tile.querySelector('b').textContent = 'Tap “Paste” above'; tile.querySelector('small').textContent = 'Confirm on the small prompt just over this button'; } }, 250);
     try {
       if (navigator.clipboard.read) {
         const items = await navigator.clipboard.read(), files = [];
@@ -258,7 +261,7 @@ const WPC = (ctx) => {
       } else if (navigator.clipboard.readText) { const txt = await navigator.clipboard.readText(); if (txt.trim()) return pasteText(txt); }
       toast('Nothing copied — tap Copy in the share sheet first');
     } catch (e) { toast('Nothing pasted — tap Paste on the bubble, or use From Photos'); }
-    finally { clearTimeout(wait); if (tile && tile.isConnected) { tile.classList.remove('waiting'); tile.querySelector('b').textContent = 'Paste copied'; tile.querySelector('small').textContent = 'From Fitness → Share → Copy'; } }
+    finally { clearTimeout(wait); if (tile && tile.isConnected) { tile.classList.remove('waiting'); tile.querySelector('b').textContent = 'Paste workout'; tile.querySelector('small').textContent = PASTE_SUB; } }
   }
   function pasteText(txt) {
     const p = SHOTS.parse(txt, Date.now(), CARDIO.healthType);
@@ -268,6 +271,8 @@ const WPC = (ctx) => {
   /* A long-press → Paste into the text box can carry an image too. */
   if (typeof document !== 'undefined') document.addEventListener('paste', (ev) => {
     if (!ev.target || ev.target.id !== 'shotText') return;
+    const pastedText = ev.clipboardData && ev.clipboardData.getData('text/plain');
+    if (pastedText && pastedText.trim() && !(ev.clipboardData.files || []).length) { setTimeout(readShotText, 50); return; }
     const files = [...((ev.clipboardData && ev.clipboardData.files) || [])].filter((f) => f.type.startsWith('image/'));
     if (files.length) { ev.preventDefault(); readShots(files); }
   });
