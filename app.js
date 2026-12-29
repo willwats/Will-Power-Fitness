@@ -354,7 +354,7 @@
     if (state.current) return viewWorkout();
     if (ui.trainMode === 'cardio') return C.modeSwitch() + C.trainView();
     const planSet = P.isSet();
-    return C.modeSwitch() + C.liveBanner() + todayCard() + recoveryCard() + viewRoutines() + (planSet ? P.trainCard() : '') + viewBuilder()
+    return C.modeSwitch() + C.liveBanner() + todayCard() + goalsCard() + recoveryCard() + viewRoutines() + (planSet ? P.trainCard() : '') + viewBuilder()
       + `<h2 class="section">Your day</h2>` + C.todayMini() + B.trainBanner() + (planSet ? "" : P.trainCard());
   }
 
@@ -429,13 +429,57 @@
         <button class="link" data-act="rt-menu" data-id="${r.id}" aria-label="More for ${esc(r.name)}">⋯</button>
       </div>`).join('')}</section>`;
   }
-  function startRoutine(r) {
-    const prof = profile(), owned = prof.equipment;
-    const list = r.exercises.filter((x) => EX_BY_ID[x.exId]);
-    const missing = list.filter((x) => !isAvailable(EX_BY_ID[x.exId], owned)).length;
-    const entries = list.map((x) => {
+  /* ───────────── goal workouts (lose weight, flatter belly …) ───────────── */
+  function goalsCard() {
+    const next = (p) => { const s = p.sessions[GOALWO.nextSession(p, state.history)]; return p.sessions.length > 1 ? `Next: ${s[0]}` : p.short; };
+    return `<section class="card goals"><div><h2>Pick a goal</h2><p class="muted">Tap one for a ready-made workout that fits <b>${esc(profile().name)}</b>.</p></div>
+      <div class="goalgrid">${GOALWO.PLANS.map((p) => `<button class="goal" data-act="gw-open" data-id="${p.id}"><span class="gi" aria-hidden="true">${p.icon}</span><b>${esc(p.name)}</b><small>${esc(state.history.some((h) => h.goalPlan && h.goalPlan.id === p.id) ? next(p) : p.short)}</small></button>`).join('')}</div></section>`;
+  }
+  const buildGoal = (id, session, min) => {
+    const owned = profile().equipment;
+    return GOALWO.build(id, { min, session, level: state.settings.level, exercises: EX_BY_ID, available: (e) => isAvailable(e, owned), isFav,
+      recent: state.history.slice(0, 3).map((w) => new Set(w.exercises.map((e) => e.exId))) });
+  };
+  function sheetGoal() {
+    const g = ui.gw, p = GOALWO.get(g.id), b = g.built;
+    const rows = b.items.map((x) => {
       const ex = EX_BY_ID[x.exId];
-      const en = makeEntry(ex, r.goal || state.settings.goal, { sets: x.sets, reps: x.reps, rest: x.rest });
+      return `<li class="${x.ssPos === 1 ? 'pa' : x.ssPos === 2 ? 'pb' : ''}">${x.ss ? `<i>${x.ss}${x.ssPos}</i>` : '<i>•</i>'}<span><b>${esc(ex.name)}</b><small>${MUSCLE_NAME[ex.muscle]}</small></span><em>${x.sets} × ${esc(x.reps)}${x.timed ? 's' : ''}</em></li>`;
+    }).join('');
+    openSheet(`${p.icon} ${p.name}`, `
+      <p>${esc(p.blurb)}</p>
+      ${p.sessions.length > 1 ? `<div class="field"><label>Workout</label><div class="seg" role="group">${p.sessions.map((s, k) => `<button data-act="gw-session" data-v="${k}" class="${g.session === k ? 'on' : ''}" aria-pressed="${g.session === k}">${esc(s[0])}</button>`).join('')}</div></div>` : ''}
+      <div class="field"><label>How long?</label><div class="seg" role="group">${GOALWO.LENGTHS.map((m) => `<button data-act="gw-min" data-v="${m}" class="${g.min === m ? 'on' : ''}" aria-pressed="${g.min === m}">${m} min</button>`).join('')}</div></div>
+      <div class="row between gwhead"><p><b>${b.items.length} exercises</b> <span class="muted small">· about ${b.minutes} min · ${esc(profile().name)}</span></p><button class="link" data-act="gw-shuffle">↻ Shuffle</button></div>
+      <ul class="gwlist">${rows}</ul>
+      ${b.items.some((x) => x.ss) ? '<p class="muted small">Same letter = do them back to back, then rest.</p>' : ''}
+      ${p.finish ? `<p class="gwfin">👟 Finish with ${esc(p.finish)}.</p>` : ''}
+      <p class="muted small">${esc(p.note)}</p>
+      <div class="gwgo"><button class="primary big" data-act="gw-start">▶ Start workout</button></div>`);
+  }
+  function openGoal(id) {
+    const p = GOALWO.get(id); if (!p) return;
+    const min = GOALWO.LENGTHS.includes(state.settings.gwMin) ? state.settings.gwMin : 30, session = GOALWO.nextSession(p, state.history);
+    ui.gw = { id, min, session, built: buildGoal(id, session, min) };
+    sheetGoal();
+  }
+  function rebuildGoal() {
+    const g = ui.gw, body = $('#sheetBody'), y = body.scrollTop;
+    g.built = buildGoal(g.id, g.session, g.min); sheetGoal(); body.scrollTop = y;
+  }
+  /** Turn a goal session into the open workout. */
+  function useGoal(b, min, start) {
+    const p = GOALWO.get(b.id), prof = profile();
+    const entries = entriesFrom(b.items, p.goal);
+    state.current = { id: uid(), createdAt: Date.now(), startedAt: start ? Date.now() : null, profileId: prof.id, profileName: prof.name,
+      muscles: MUSCLES.map((m) => m.id).filter((m) => b.items.some((x) => EX_BY_ID[x.exId].muscle === m)), goal: p.goal, regions: {}, exercises: entries,
+      routineName: p.sessions.length > 1 ? `${p.name}: ${b.sessionName}` : p.name, goalPlan: { id: b.id, session: b.session, min } };
+    save();
+  }
+  /** Exercise list (routine or goal session) → workout entries with weights from last time. */
+  function entriesFrom(list, goal) {
+    const entries = list.map((x) => {
+      const en = makeEntry(EX_BY_ID[x.exId], goal, { sets: x.sets, reps: x.reps, rest: x.rest });
       if (x.ss) { en.ss = x.ss; en.ssPos = x.ssPos; }
       return en;
     });
@@ -443,6 +487,13 @@
     entries.forEach((en) => { if (en.ssPos === 2) { const pa = entries.find((x) => x.ss === en.ss && x.ssPos === 1); if (pa) evenSets(pa, en); } });
     if (state.settings.warmups) addWarmups(entries);
     entries.forEach(snapEntry);
+    return entries;
+  }
+  function startRoutine(r) {
+    const prof = profile(), owned = prof.equipment;
+    const list = r.exercises.filter((x) => EX_BY_ID[x.exId]);
+    const missing = list.filter((x) => !isAvailable(EX_BY_ID[x.exId], owned)).length;
+    const entries = entriesFrom(list, r.goal || state.settings.goal);
     state.current = { id: uid(), createdAt: Date.now(), startedAt: null, profileId: prof.id, profileName: prof.name,
       muscles: r.muscles, goal: r.goal || state.settings.goal, regions: { ...(r.regions || {}) }, exercises: entries, routineId: r.id, routineName: r.name };
     save(); ui.tab = 'train'; render(); window.scrollTo(0, 0);
@@ -697,7 +748,7 @@
       </div>
       <section class="card summary">
         <div><h2>${esc(w.routineName || titleOf(w.muscles, w.regions))}</h2>
-          <p class="muted">${esc(w.profileName)} · ${GOALS[w.goal]?.label || ''}${w.sport && SPORT.get(w.sport.id) ? ` · ${SPORT.get(w.sport.id).icon} ${esc(SPORT.get(w.sport.id).name)}` : ''}</p></div>
+          <p class="muted">${esc(w.profileName)} · ${w.goalPlan ? `${w.goalPlan.min} min` : GOALS[w.goal]?.label || ''}${w.sport && SPORT.get(w.sport.id) ? ` · ${SPORT.get(w.sport.id).icon} ${esc(SPORT.get(w.sport.id).name)}` : ''}</p></div>
         ${started ? '' : '<button class="primary big" data-act="start-workout">▶ Start workout</button>'}
         <div class="row gap">
           ${done === 0 ? '<button class="pill" data-act="regen">↻ Regenerate</button>' : ''}
@@ -706,6 +757,7 @@
         </div>
       </section>
       ${entriesHtml(w)}
+      ${w.goalPlan && GOALWO.get(w.goalPlan.id)?.finish ? `<p class="gwfin">👟 Finish with ${esc(GOALWO.get(w.goalPlan.id).finish)}.</p>` : ''}
       <button class="pill wide" data-act="open-add">＋ Add exercise</button>
       ${started ? '<div class="buildbar"><button class="primary big" data-act="finish">Finish workout</button></div>' : ''}`;
   }
@@ -1151,6 +1203,7 @@
       </div>
       ${rec.prs && rec.prs.length ? `<div class="card prs"><h3>🏆 New personal ${rec.prs.length > 1 ? 'records' : 'record'}</h3>${rec.prs.map((p) => `<p><b>${esc(p.name)}</b> — ${p.w} ${state.settings.units} × ${p.r}</p>`).join('')}</div>` : ''}
       ${fresh.length ? `<div class="card newbadge">${fresh.map((b) => `<p><span class="bi">${b.icon}</span> <b>New badge: ${esc(b.name)}</b> <small>${esc(b.desc)}</small></p>`).join('')}</div>` : ''}
+      ${rec.goalPlan && GOALWO.get(rec.goalPlan.id)?.finish ? `<div class="card gwdone"><p>👟 Got a few minutes left? Finish with ${esc(GOALWO.get(rec.goalPlan.id).finish)}.</p><button class="pill on" data-act="gw-cardio">Start cardio</button></div>` : ''}
       <button class="pill wide" data-act="hist-share" data-id="${rec.id}">📤 Share this workout</button>
       <p class="muted">Saved to your history. Next time, the app will suggest what to lift based on this.</p>
       ${ui.lastPlan && ui.lastPlan.routineId && state.routines.some((r) => r.id === ui.lastPlan.routineId)
@@ -1339,6 +1392,7 @@
     const rec = { id: w.id, date: startedAt, endedAt, kcal, profileId: w.profileId, profileName: w.profileName, muscles: w.muscles, regions: w.regions || {}, goal: w.goal, exercises };
     if (w.sport) rec.sport = w.sport;
     if (w.routineName) rec.routineName = w.routineName;
+    if (w.goalPlan) rec.goalPlan = w.goalPlan;
     rec.prs = PROG.newPRs(state.history, rec, EX_BY_ID);
     state.history.unshift(rec);
     if (w.routineId) { const r = state.routines.find((x) => x.id === w.routineId); if (r) r.lastUsed = endedAt; }
@@ -1410,7 +1464,19 @@
       case 'generate':
         if (generate()) { render(); window.scrollTo(0, 0); } else toast('No exercises match that profile');
         break;
-      case 'regen': generate(state.current && state.current.sport ? state.current.sport.day : undefined); render(); break;
+      case 'gw-open': openGoal(d.id); break;
+      case 'gw-min': if (ui.gw) { ui.gw.min = +d.v; state.settings.gwMin = +d.v; save(); rebuildGoal(); } break;
+      case 'gw-session': if (ui.gw) { ui.gw.session = +d.v; rebuildGoal(); } break;
+      case 'gw-shuffle': if (ui.gw) rebuildGoal(); break;
+      case 'gw-start': {
+        if (!ui.gw) break;
+        if (state.current && !confirm('Replace the workout you have open?')) break;
+        useGoal(ui.gw.built, ui.gw.min, true); ui.gw = null; closeSheet(); ui.trainMode = 'strength'; ui.tab = 'train'; render(); window.scrollTo(0, 0); break;
+      }
+      case 'gw-cardio': closeSheet(); ui.trainMode = 'cardio'; ui.tab = 'train'; render(); window.scrollTo(0, 0); break;
+      case 'regen':
+        if (w && w.goalPlan) { const at = w.startedAt, b = buildGoal(w.goalPlan.id, w.goalPlan.session, w.goalPlan.min); if (b) { useGoal(b, w.goalPlan.min, false); state.current.startedAt = at; save(); } render(); break; }
+        generate(state.current && state.current.sport ? state.current.sport.day : undefined); render(); break;
       case 'set-sport': state.settings.sport = d.v || ''; save(); render(); break;
       case 'sport-build': {
         const sp = SPORT.get(state.settings.sport); if (!sp) break;

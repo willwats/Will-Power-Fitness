@@ -404,7 +404,7 @@ h2.section { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase;
 .ssblock h3 { margin: 0 0 2px; font-size: 1rem; }
 .ssblock .who { margin: 0 0 2px; display: flex; align-items: center; gap: 6px; }
 .ssblock .who b, .rlab b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: .75rem; }
-.ssblock .blk-actions { margin: 4px 0 0; display: flex; gap: 12px; }
+.ssblock .blk-actions { margin: 4px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .ssblock .anim { flex: 0 0 104px; }
 .round { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
 .rh { margin: 0 0 4px; font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -445,6 +445,7 @@ h2.section { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase;
 .ex footer .link.on { color: var(--accent); font-weight: 700; }
 
 .restpick { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); font-weight: 600; }
+.restpick select { flex: none; }
 .restpick select, .restfield select { padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font: inherit; }
 .restfield { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; }
 
@@ -608,3 +609,25 @@ body.restdone #main::before { content: ''; position: fixed; inset: 0; pointer-ev
 .wi-or::before, .wi-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .wi-note { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.45; }
 .wi-note b { color: var(--text); }
+
+/* goal workouts */
+.goalgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.goal { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.goal:active { border-color: var(--accent); }
+.goal .gi { font-size: 1.4rem; line-height: 1.2; }
+.goal b { font-size: .98rem; }
+.goal small { color: var(--muted); font-size: .74rem; line-height: 1.25; }
+.gwhead { align-items: center; }
+.gwlist { list-style: none; margin: 0; padding: 0; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; }
+.gwlist li { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--line); }
+.gwlist li:first-child, .gwlist li.pb { border-top: 0; }
+.gwlist li.pa { padding-bottom: 4px; }
+.gwlist li.pb { padding-top: 4px; }
+.gwlist i { font-style: normal; font-weight: 800; font-size: .8rem; color: var(--accent); }
+.gwlist b { font-size: .94rem; }
+.gwlist small { display: block; color: var(--muted); font-size: .74rem; }
+.gwlist em { font-style: normal; font-weight: 700; font-size: .84rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gwfin { font-size: .92rem; font-weight: 600; padding: 0 4px; }
+.gwgo { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); margin-bottom: calc(-20px - env(safe-area-inset-bottom)); padding: 10px 0 calc(16px + env(safe-area-inset-bottom)); background: var(--bg); }
+.gwdone { align-items: flex-start; }
+@media (min-width: 560px) { .goalgrid { grid-template-columns: repeat(3, 1fr); } }

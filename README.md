@@ -7,6 +7,7 @@ No account, no backend, no build step — it's a static web app that runs entire
 ## Features
 
 - **Target any body part** — chest, back, shoulders, biceps, triceps, forearms, core, quads, hamstrings, glutes, calves. One-tap presets for Full body, Push, Pull, Legs, Upper and Arms.
+- **Goal workouts** — Train → **Pick a goal**: Lose weight, Flatter belly, Build muscle, Get stronger, Better stamina or Better posture. Choose 20, 30 or 45 minutes and start.
 - **Focus areas** — after picking a body part, narrow it to one or more areas (tap several; the workout rotates through them): Abs → upper / middle / lower / obliques / deep core, Chest → upper / mid / lower, Shoulders → front / side / rear, Back → lats / upper back / lower back. The workout then uses exercises for that region.
 - **Start button** — hit ▶ Start workout when you begin; the clock runs from then (logging a set also starts it).
 - **Equipment profiles** — create as many as you want (e.g. *Gym*, *Home – Upstairs*). Each profile is a checklist of gear; workouts only ever use exercises you can do with the active profile.
@@ -100,6 +101,7 @@ Profiles, workouts and settings live in your browser's `localStorage` on the dev
 | `body.js`, `body-ui.js` | Height/weight/ideal-weight maths, training focus options, profile sheet |
 | `progress.js` | Weight memory: progressive-overload suggestions, estimates, PRs, progress summaries |
 | `guide.js` | Form guide text (steps and tips) |
+| `goals.js` | Goal workouts: movement pools, sessions for each goal, and the time-based builder |
 | `app.js` | Profiles, generator, logging, history, UI |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and home-screen install |
 
@@ -171,3 +173,6 @@ Train now leads with the muscle picker and a sticky **Build workout** button; go
 ## Carry-over and supersets
 - Change a set's **weight or reps** and every remaining set of that exercise follows (sets you've already ticked are left alone).
 - **Supersets:** tap **🔗 Superset** on any exercise, pick its partner, and the pair becomes one card that alternates A1 → B1 → A2 → B2. No rest between A and B; the rest timer runs after each round, and the next set is highlighted and scrolled into view. **+ Round / − Round** add or remove a set for both; **Unlink** splits them. The builder's auto-pair option still works.
+
+## Goal workouts
+**Train → Pick a goal** opens a ready-made session built from the active profile's gear. Goals with two sessions take turns (Core A → Core B); you can also switch by hand, change the length, or shuffle the exercises. Lose weight, Flatter belly, Better stamina and Better posture use supersets with short rests; Build muscle and Get stronger use straight sets. Weights come from your last session like any other workout. The minutes are an estimate from sets, reps and rest. To add or change a goal, edit `PLANS` and `POOLS` in `goals.js`.
