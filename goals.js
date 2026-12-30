@@ -97,7 +97,7 @@ const GOALWO = (() => {
   function seconds(items) {
     let t = 0;
     items.forEach((x) => {
-      const work = x.timed ? top(x.reps) : top(x.reps) * 3.5;
+      const work = (x.timed ? top(x.reps) : top(x.reps) * 3.5) * (x.both ? 1.8 : 1);         // one side at a time takes nearly twice as long
       t += x.sets * work + (x.ssPos === 1 ? x.sets * 10 : x.sets * x.rest) + 40;       // no rest between A and B, only a 10 s change-over
     });
     return t;
@@ -136,7 +136,7 @@ const GOALWO = (() => {
     }
     const item = (e, pool) => {
       const light = plan.lightReps && (!e.loaded || (!HEAVY.test(pool) && pool !== 'pulldown'));     // no weight to load = more reps
-      return { exId: e.id, timed: !!e.timed, sets: light ? 3 : plan.sets, reps: e.timed ? plan.hold : light ? plan.lightReps : plan.reps, rest: light ? plan.lightRest : plan.rest };
+      return { exId: e.id, timed: !!e.timed, both: !!(opts.sided && opts.sided(e)), sets: light ? 3 : plan.sets, reps: e.timed ? plan.hold : light ? plan.lightReps : plan.reps, rest: light ? plan.lightRest : plan.rest };
     };
 
     const want = (opts.min || 30) * 60, items = [];

@@ -176,3 +176,6 @@ Train now leads with the muscle picker and a sticky **Build workout** button; go
 
 ## Goal workouts
 **Train → Pick a goal** opens a ready-made session built from the active profile's gear. Goals with two sessions take turns (Core A → Core B); you can also switch by hand, change the length, or shuffle the exercises. Lose weight, Flatter belly, Better stamina and Better posture use supersets with short rests; Build muscle and Get stronger use straight sets. Weights come from your last session like any other workout. The minutes are an estimate from sets, reps and rest. To add or change a goal, edit `PLANS` and `POOLS` in `goals.js`.
+
+## Each arm, each leg, each side
+Exercises that work one side at a time say so: the target reads "3 × 12-15 each arm", the reps box is marked `/arm`, `/leg` or `/side`, and the card explains how to count a set. The list is in `sides.js`; your own exercises are picked up when the name includes "single-arm", "one-leg" and so on.

@@ -437,14 +437,14 @@
   }
   const buildGoal = (id, session, min) => {
     const owned = profile().equipment;
-    return GOALWO.build(id, { min, session, level: state.settings.level, exercises: EX_BY_ID, available: (e) => isAvailable(e, owned), isFav,
+    return GOALWO.build(id, { min, session, level: state.settings.level, exercises: EX_BY_ID, available: (e) => isAvailable(e, owned), isFav, sided: (e) => SIDES.of(e),
       recent: state.history.slice(0, 3).map((w) => new Set(w.exercises.map((e) => e.exId))) });
   };
   function sheetGoal() {
     const g = ui.gw, p = GOALWO.get(g.id), b = g.built;
     const rows = b.items.map((x) => {
       const ex = EX_BY_ID[x.exId];
-      return `<li class="${x.ssPos === 1 ? 'pa' : x.ssPos === 2 ? 'pb' : ''}">${x.ss ? `<i>${x.ss}${x.ssPos}</i>` : '<i>•</i>'}<span><b>${esc(ex.name)}</b><small>${MUSCLE_NAME[ex.muscle]}</small></span><em>${x.sets} × ${esc(x.reps)}${x.timed ? 's' : ''}</em></li>`;
+      return `<li class="${x.ssPos === 1 ? 'pa' : x.ssPos === 2 ? 'pb' : ''}">${x.ss ? `<i>${x.ss}${x.ssPos}</i>` : '<i>•</i>'}<span><b>${esc(ex.name)}</b><small>${MUSCLE_NAME[ex.muscle]}</small></span><em>${x.sets} × ${esc(x.reps)}${x.timed ? 's' : ''}${SIDES.of(ex) ? `<small>${SIDES.label(ex)}</small>` : ''}</em></li>`;
     }).join('');
     openSheet(`${p.icon} ${p.name}`, `
       <p>${esc(p.blurb)}</p>
@@ -522,7 +522,7 @@
   }
   function sheetRoutineMenu(r) {
     openSheet(r.name, `
-      <div class="rt-list">${r.exercises.map((x) => { const ex = EX_BY_ID[x.exId]; return ex ? `<p><b>${esc(ex.name)}</b> <span class="muted">${x.sets} × ${esc(x.reps)}${ex.timed ? 's' : ''}${x.ss ? ` · superset ${x.ss}` : ''}</span></p>` : ''; }).join('')}</div>
+      <div class="rt-list">${r.exercises.map((x) => { const ex = EX_BY_ID[x.exId]; return ex ? `<p><b>${esc(ex.name)}</b> <span class="muted">${x.sets} × ${esc(x.reps)}${ex.timed ? 's' : ''}${sideTag(ex)}${x.ss ? ` · superset ${x.ss}` : ''}</span></p>` : ''; }).join('')}</div>
       <button class="primary big" data-act="rt-start" data-id="${r.id}">▶ Start this routine</button>
       <div class="row gap wrap"><button class="pill" data-act="rt-rename" data-id="${r.id}">Rename</button><button class="pill ghost danger" data-act="rt-del" data-id="${r.id}">Delete</button></div>`);
   }
@@ -600,6 +600,9 @@
     return `<div class="field sport"><label>Train for a sport</label><div class="pills scroll" id="sportPills">${pills}</div>${more}</div>`;
   }
 
+  /** " each arm" after the reps, and a sentence explaining how to count, for one-sided exercises. */
+  const sideTag = (ex) => (SIDES.of(ex) ? ` ${SIDES.label(ex)}` : '');
+  const sideHtml = (en) => { const ex = EX_BY_ID[en.exId]; return SIDES.of(ex) ? `<p class="sidetip"><b>Each ${SIDES.of(ex).part}:</b> ${esc(SIDES.tip(ex, en.target.reps))}</p>` : ''; };
   function lastText(ex) {
     const last = lastLog(ex.id);
     return last ? 'Last: ' + last.map((x) => (ex.timed ? `${x.r}s` : `${x.w ? x.w + '×' : ''}${x.r}`)).join(' · ') : 'First time — pick a weight that feels right';
@@ -613,7 +616,7 @@
       <div class="set ${st.done ? 'done' : ''} ${st.warm ? 'warm' : ''} ${st.max ? 'max' : ''}" data-i="${i}" data-j="${j}">
         <span class="n">${st.max ? '★' : label}</span>
         ${ex.timed ? '<span class="w-na"></span><span></span>' : `<input class="w" inputmode="decimal" data-field="w" placeholder="${ex.loaded ? '0' : 'BW'}" value="${esc(st.w)}" aria-label="Weight"><span class="u">${units}</span>`}
-        <input class="r" inputmode="numeric" data-field="r" placeholder="${st.max ? 'max' : esc(entry.target.reps)}" value="${esc(st.r)}" aria-label="${ex.timed ? 'Seconds' : 'Reps'}"><span class="u">${ex.timed ? 'sec' : 'reps'}</span>
+        <input class="r" inputmode="numeric" data-field="r" placeholder="${st.max ? 'max' : esc(entry.target.reps)}" value="${esc(st.r)}" aria-label="${ex.timed ? 'Seconds' : 'Reps'}${sideTag(ex)}"><span class="u">${ex.timed ? 'sec' : 'reps'}${SIDES.of(ex) ? `<i>/${SIDES.of(ex).part}</i>` : ''}</span>
         <button class="check" data-act="toggle-set" aria-pressed="${st.done}" aria-label="Mark set ${j + 1} done">✓</button>
         ${prevHtml(entry, ex, j)}
       </div>${effortHtml(entry, i, j)}${st.max && !st.done ? '<p class="fxhint">Max out: as many good reps as you can, then tick it.</p>' : ''}`;
@@ -659,7 +662,8 @@
       const ex = EX_BY_ID[en.exId];
       return `<div class="ssblock">
         <div class="hd-text"><p class="who"><b>${tag}</b> <span class="muted small">${MUSCLE_NAME[ex.muscle]}</span></p><h3>${esc(ex.name)}</h3>
-        <p class="meta">${esc(equipLabel(ex))} · <b>${en.target.sets} × ${esc(en.target.reps)}${ex.timed ? 's' : ''}</b></p>
+        <p class="meta">${esc(equipLabel(ex))} · <b>${en.target.sets} × ${esc(en.target.reps)}${ex.timed ? 's' : ''}${sideTag(ex)}</b></p>
+        ${sideHtml(en)}
         ${lastLog(ex.id) ? '' : `<p class="last">${esc(lastText(ex))}</p>`}${whyHtml(en)}${noteHtml(en)}
         <p class="blk-actions"><label class="restpick">Rest ${restSelect(en.target.rest, `class="restsel" data-xi="${idx}"`)}</label><button class="link" data-act="swap" data-xi="${idx}">Swap</button><button class="link danger" data-act="remove-ex" data-xi="${idx}">Remove</button></p></div>
         <div class="anim" data-ex="${ex.id}" data-act="form-guide" role="button" tabindex="0" aria-label="Open form guide for ${esc(ex.name)}"></div>
@@ -706,10 +710,11 @@
         <header>
           <div class="hd-text"><h3>${esc(ex.name)}</h3>
           ${entry.ss ? `<span class="badge ss-badge">Superset ${entry.ss} · ${entry.ssPos}/2</span>` : ''}
-          <p class="meta">${MUSCLE_NAME[ex.muscle]} · ${esc(equipLabel(ex))} · <b>${entry.target.sets} × ${esc(entry.target.reps)}${ex.timed ? 's' : ''}</b></p></div>
+          <p class="meta">${MUSCLE_NAME[ex.muscle]} · ${esc(equipLabel(ex))} · <b>${entry.target.sets} × ${esc(entry.target.reps)}${ex.timed ? 's' : ''}${sideTag(ex)}</b></p></div>
           <div class="anim" data-ex="${ex.id}" data-act="form-guide" role="button" tabindex="0" aria-label="Open form guide for ${esc(ex.name)}"></div>
         </header>
         <p class="cue">${esc(ex.cue)}</p>
+        ${sideHtml(entry)}
         ${entry.why ? `<p class="why">${(SPORT.get(state.current && state.current.sport && state.current.sport.id) || {}).icon || '★'} ${esc(entry.why)}</p>` : ''}
         ${entry.note ? `<p class="sugg ${entry.nkind}"><span aria-hidden="true">${entry.nkind === 'progress' || entry.nkind === 'reps' ? '▲' : entry.nkind === 'lighter' ? '▼' : entry.nkind === 'estimate' ? '≈' : '='}</span> ${esc(entry.note)}</p>` : ''}
         ${lastLog(ex.id) ? '' : `<p class="last">${esc(lastTxt)}</p>`}
@@ -1034,7 +1039,7 @@
       </div>
       ${tpl && tpl.front ? '<div class="gctrl"><div class="seg" role="group" aria-label="View"><button data-act="g-view" data-v="side" class="on">Side view</button><button data-act="g-view" data-v="front">Front view</button></div></div>' : ''}
       ${tpl && !tpl.loop ? '<div class="gctrl two"><button class="pill" data-act="g-seek" data-v="0">① Show start</button><button class="pill" data-act="g-seek" data-v="1">② Show finish</button></div>' : ''}
-      <div class="tags"><span>${MUSCLE_NAME[ex.muscle]}${sec.length ? ' + ' + sec.join(', ') : ''}</span><span>${esc(equipLabel(ex))}</span><span>${GUIDE.LEVEL[ex.level]}</span></div>
+      <div class="tags"><span>${MUSCLE_NAME[ex.muscle]}${sec.length ? ' + ' + sec.join(', ') : ''}</span><span>${esc(equipLabel(ex))}</span><span>${GUIDE.LEVEL[ex.level]}</span>${SIDES.of(ex) ? `<span>Reps count ${SIDES.label(ex)}</span>` : ''}</div>
       <h3>How to do it</h3>
       <ol class="guide">${GUIDE.steps(ex, tpl, gear).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
       <h3>Watch for</h3>
@@ -1337,11 +1342,12 @@
     const el = $('#elapsed');
     if (el && w && w.startedAt) el.textContent = fmtClock((Date.now() - w.startedAt) / 1000);
     const bar = $('#rest');
+    document.body.classList.toggle('resting', !!ui.restEnd);           // lifts Finish above the rest bar
     if (ui.restEnd) {
       const left = Math.ceil((ui.restEnd - Date.now()) / 1000);
       if (left <= 0) {
         const late = Math.round((Date.now() - ui.restEnd) / 1000);
-        ui.restEnd = 0; beep(); setTimeout(beep, 650); bar.hidden = true;
+        ui.restEnd = 0; beep(); setTimeout(beep, 650); bar.hidden = true; document.body.classList.remove('resting');
         toast(late > 5 ? `Rest over (${fmtClock(late)} ago) — next set` : 'Rest over — next set 💪');
         document.body.classList.add('restdone'); setTimeout(() => document.body.classList.remove('restdone'), 1600);
         return;
@@ -1567,7 +1573,8 @@
               if (row) setTimeout(() => row.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
             }
           }
-          if (!moveOn) startRest(s.warm ? 40 : en.target.rest);
+          if (w.exercises.every(exerciseDone)) { ui.restEnd = 0; restNotify(0); tick(); }      // last set of the workout: nothing left to rest for
+          else if (!moveOn) startRest(s.warm ? 40 : en.target.rest);
         }
         save();
         {

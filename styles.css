@@ -632,3 +632,16 @@ body.restdone #main::before { content: ''; position: fixed; inset: 0; pointer-ev
 .gwgo { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); margin-bottom: calc(-20px - env(safe-area-inset-bottom)); padding: 10px 0 calc(16px + env(safe-area-inset-bottom)); background: var(--bg); }
 .gwdone { align-items: flex-start; }
 @media (min-width: 560px) { .goalgrid { grid-template-columns: repeat(3, 1fr); } }
+
+/* rest bar and Finish button share the bottom of the screen: while resting, Finish and messages sit above the bar */
+body.resting { padding-bottom: calc(var(--nav-h) + 96px + env(safe-area-inset-bottom)); }
+body.resting .buildbar { bottom: calc(var(--nav-h) + 76px + env(safe-area-inset-bottom)); }
+body:has(.buildbar) .toast { bottom: calc(var(--nav-h) + 112px + env(safe-area-inset-bottom)); }
+body.resting:has(.buildbar) .toast { bottom: calc(var(--nav-h) + 164px + env(safe-area-inset-bottom)); }
+body.resting .toast { bottom: calc(var(--nav-h) + 156px + env(safe-area-inset-bottom)); }
+
+/* one side at a time */
+.sidetip { font-size: .85rem; line-height: 1.35; padding: 7px 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent2) 14%, transparent); }
+.ssblock .sidetip { margin: 6px 0; }
+.set .u i { display: block; font-style: normal; font-weight: 800; color: var(--text); }
+.gwlist em { text-align: right; }
