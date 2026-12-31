@@ -4,6 +4,8 @@ const PLAN = (() => {
   const ICS_DAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
   const SPLITS = {
     auto: { name: 'Auto', blurb: 'Picks a split that fits how many days you train.' },
+    goals: { name: 'My goals', blurb: 'Follows the goals you picked, taking turns between them.',
+      days: [['Goal workout', ['chest', 'back', 'shoulders', 'quads', 'hamstrings', 'core']]] },
     full: { name: 'Full body', blurb: 'Every session hits the whole body. Great for 2–3 days a week.',
       days: [['Full body', ['chest', 'back', 'shoulders', 'quads', 'hamstrings', 'core']]] },
     ul: { name: 'Upper / Lower', blurb: 'Alternate upper and lower days. Great for 4 days a week.',

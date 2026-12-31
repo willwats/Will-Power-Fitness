@@ -37,7 +37,7 @@ const WPB = (ctx) => {
         <div class="field"><label for="bdW">Current weight (${U()})</label><input id="bdW" type="number" inputmode="decimal" value="${d.w || ''}"></div>
         <div class="field"><label for="bdIdeal">Ideal weight (${U()})</label><input id="bdIdeal" type="number" inputmode="decimal" value="${d.ideal || ''}"></div>
       </div>
-      <h3>What do you want to work toward?</h3>
+      <h3>Food and cardio target</h3><p class="muted small">Picked from your goals. Change it if you’d like a different calorie and cardio target.</p>
       <div class="focus-list">${BODY.FOCUS.map((f) => `
         <button class="focus ${d.focus === f.id ? 'on' : ''}" data-act="bd-focus" data-v="${f.id}" aria-pressed="${d.focus === f.id}">
           <b>${f.name}</b><span class="badge">${f.tag}</span>
@@ -56,13 +56,13 @@ const WPB = (ctx) => {
     const f = BODY.FOCUS_BY_ID[d.focus];
     if (f && f.id !== prev) st.settings.goal = f.goal;
     ui.bdraft = null;
-    ctx.save(); closeSheet(); ctx.render(); toast(f ? `Focus: ${f.name}` : 'Profile saved');
+    ctx.save(); closeSheet(); ctx.render(); toast('Profile saved');
   }
 
   function profileCard() {
     const st = S(), b = st.body || {};
     if (!isSet()) {
-      return `<section class="card"><h2>You</h2><p class="muted">Add your height, weight and goal weight, then pick what you’re training for — building muscle, getting lean, getting stronger and more.</p>
+      return `<section class="card"><h2>You</h2><p class="muted">Add your height, weight and goal weight to get calorie and cardio targets.</p>
         <button class="pill on" data-act="bd-edit">Set up your profile</button></section>`;
     }
     const p = BODY.plan(b, st.settings.weight, U()), f = p.focus;
@@ -74,7 +74,7 @@ const WPB = (ctx) => {
         <div><b>${fmtW(b.ideal)}</b><small>ideal</small></div>
         <div><b>${p.bmi ? p.bmi.toFixed(1) : '–'}</b><small>BMI</small></div>
       </div>
-      <p>${f ? `Focus: <b>${f.name}</b> <span class="badge">${f.tag}</span>` : '<span class="muted">No training focus picked yet.</span>'}</p>
+      <p>${f ? `Food and cardio target: <b>${f.name}</b> <span class="badge">${f.tag}</span>` : '<span class="muted">No food and cardio target yet.</span>'}</p>
       ${p.diff >= 0.5 ? `<p class="muted small">${p.diff.toFixed(1)} ${U()} ${p.diffKg < 0 ? 'to lose' : 'to gain'}${p.weeks ? ` · about ${p.weeks} weeks` : ''}</p>` : ''}
     </section>`;
   }

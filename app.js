@@ -65,6 +65,8 @@
       intake: {},
       custom: [],
       favs: [],
+      goals: [],
+      name: '',
     };
   }
   function load() {
@@ -97,6 +99,15 @@
   const P = WPP({
     state: () => state, save: () => save(), render: () => render(), ui, toast: (m) => toast(m),
     openSheet: (t, h) => openSheet(t, h), closeSheet: () => closeSheet(), esc, build: (m) => buildFor(m),
+  });
+  const W = WPS({
+    state: () => state, save: () => save(), render: () => render(), ui, toast: (m) => toast(m), esc, num, icon: (p) => goalIcon(p), presets: EQUIP_PRESETS,
+    unlocked: (eq) => EXERCISES.filter((e) => isAvailable(e, eq)).length,
+    addPlace: (id) => {
+      const [, name, list] = EQUIP_PRESETS.find((x) => x[0] === id), p = { id: uid(), name: name.replace(/^Home: .*/, 'Home'), equipment: list() };
+      state.profiles.push(p); state.activeProfile = p.id;
+    },
+    done: (go) => { ui.tab = 'train'; ui.trainMode = 'strength'; render(); window.scrollTo(0, 0); if (go && !state.current && goalsNow().length) openToday(); else toast('Your plan is ready'); },
   });
   const T = WPT({
     state: () => state, save: () => save(), render: () => render(), ui, toast: (m) => toast(m),
@@ -354,7 +365,7 @@
     if (state.current) return viewWorkout();
     if (ui.trainMode === 'cardio') return C.modeSwitch() + C.trainView();
     const planSet = P.isSet();
-    return C.modeSwitch() + C.liveBanner() + todayCard() + goalsCard() + recoveryCard() + viewRoutines() + (planSet ? P.trainCard() : '') + viewBuilder()
+    return C.modeSwitch() + C.liveBanner() + todayCard() + goalsCard() + recoveryCard() + viewRoutines() + viewBuilder()
       + `<h2 class="section">Your day</h2>` + C.todayMini() + B.trainBanner() + (planSet ? "" : P.trainCard());
   }
 
@@ -396,28 +407,46 @@
     return `<div class="deload"><b>Time for a lighter week?</b><small>${esc(dl.reason)}. A deload week (fewer sets, ~15% lighter) helps you recover and keep progressing.</small>
       <div class="row gap"><button class="pill on" data-act="dl-start">Start deload week</button><button class="pill" data-act="dl-snooze">Not now</button></div></div>`;
   }
+  const goalIcon = (p) => `<svg class="gicon" viewBox="0 0 24 24" aria-hidden="true"><path d="${p.path}"/></svg>`;
+  /** Goals for the place you're training at (a place can have its own), else your main ones. */
+  const goalsNow = () => { const p = profile(), g = p.goals && p.goals.length ? p.goals : state.goals; return (g || []).filter((x) => GOALWO.get(x)); };
+  /** Today's goal workout, kept the same until something it depends on changes. */
+  function goalToday() {
+    const ng = GOALWO.nextGoal(goalsNow(), state.history); if (!ng) return null;
+    const min = GOALWO.LENGTHS.includes(state.settings.gwMin) ? state.settings.gwMin : 30, prof = profile();
+    const key = [ng.plan.id, ng.session, min, prof.id, prof.equipment.join(), state.settings.level, (state.history[0] || {}).id, new Date().toDateString()].join('|');
+    if (!ui.gday || ui.gday.key !== key) ui.gday = { key, built: buildGoal(ng.plan.id, ng.session, min) };
+    return { plan: ng.plan, session: ng.session, min, built: ui.gday.built };
+  }
+  function weekRing(n, of) {
+    const c = 2 * Math.PI * 25, p = Math.min(1, of ? n / of : 0);
+    return `<div class="wring" role="img" aria-label="${n} of ${of} workouts this week"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25"/><circle class="v" cx="30" cy="30" r="25" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}" ${p ? '' : 'opacity="0"'}/></svg><span><b>${n}</b><small>of ${of}</small></span></div>`;
+  }
   function todayCard() {
-    const now = Date.now(), sug = P.isSet() ? PLAN.suggestToday(state, now) : null;
-    const last = state.history[0];
-    const days = last ? Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(last.date).setHours(0, 0, 0, 0)) / 86400000) : null;
-    const wk = state.history.filter((h) => h.date >= now - 7 * 86400000).length;
+    const now = Date.now(), set = P.isSet(), plan = PLAN.getPlan(state), sug = set ? PLAN.suggestToday(state, now) : null;
+    const goals = goalsNow(), viaGoals = goals.length > 0 && (!set || plan.split === 'goals') && !(sug && sug.routineId), g = viaGoals ? goalToday() : null;
     const r = state.routines.slice().sort((x, y) => (y.lastUsed || y.created) - (x.lastUsed || x.created))[0];
-    let btn;
-    if (sug && sug.doneToday) btn = '<p class="tc-done">✓ Done for today — nice work.</p>';
-    else if (sug && sug.planned && sug.routineId) btn = `<button class="primary big" data-act="rt-start" data-id="${sug.routineId}">▶ Today: ${esc(sug.label)}</button>`;
-    else if (sug && sug.planned) btn = `<button class="primary big" data-act="pl-build">▶ Today: ${esc(sug.label)}</button>`;
-    else if (r) btn = `<button class="primary big" data-act="rt-start" data-id="${r.id}">▶ Start ${esc(r.name)}</button>`;
-    else btn = '<button class="primary big" data-act="go-build">Build today’s workout ↓</button>';
-    const d = new Date();
-    return `<section class="card todaycard">
-      <div class="row between"><p class="tc-date">${d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</p>${(() => { const s = MOTIVE.streak(state); return s.weeks ? `<span class="streak" title="Weeks in a row with a workout">🔥 ${s.weeks}-week streak</span>` : ''; })()}</div>
+    const doneToday = state.history.some((h) => PLAN.dayKey(h.date) === PLAN.dayKey(now)), rest = set && !sug.planned && !doneToday;
+    let title, sub, btn;
+    const cls = doneToday || rest ? 'pill wide' : 'primary big';
+    if (g) {
+      title = g.plan.name; sub = [g.plan.sessions.length > 1 ? g.built.sessionName : g.plan.short, `about ${g.built.minutes} min`, `${g.built.items.length} exercises`].join(' · ');
+      btn = `<button class="${cls}" data-act="gw-today">${doneToday ? 'See next workout' : rest ? 'Train anyway' : '▶ Open today’s workout'}</button>`;
+    } else if (sug) {
+      title = sug.label; sub = sug.routineId ? 'Your routine' : sug.muscles.map((m) => MUSCLE_NAME[m]).join(', ');
+      btn = sug.routineId ? `<button class="${cls}" data-act="rt-start" data-id="${sug.routineId}">${rest ? 'Train anyway' : '▶ Start workout'}</button>` : `<button class="${cls}" data-act="pl-build">${doneToday ? 'Build next workout' : rest ? 'Train anyway' : '▶ Build today’s workout'}</button>`;
+    } else if (r) { title = r.name; sub = `${r.exercises.length} exercises · your routine`; btn = `<button class="${cls}" data-act="rt-start" data-id="${r.id}">▶ Start workout</button>`; }
+    else { title = 'What’s the goal?'; sub = 'Pick what you want to work on and get a plan for the week.'; btn = '<button class="primary big" data-act="su-open">Choose my goals</button>'; }
+    const wk = PLAN.weekStatus(state, now), done = wk.filter((d) => d.strength).length, target = plan.days.filter(Boolean).length;
+    const hr = new Date().getHours(), hi = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening', streak = MOTIVE.streak(state).weeks;
+    const lab = doneToday ? '✓ Done for today · Next up' : rest ? 'Rest day · Next up' : new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+    return `<section class="card todaycard" ${g ? `style="--gc:${g.plan.color}"` : ''}>
+      <div class="row between tc-top"><p>${hi}${state.name ? `, ${esc(state.name)}` : ''}</p>${streak ? `<span class="streak" title="Weeks in a row with a workout">🔥 ${streak} week${streak > 1 ? 's' : ''}</span>` : ''}</div>
+      <div class="tc-main"><div><p class="tc-lab ${doneToday ? 'done' : ''}">${lab}</p><h2>${esc(title)}</h2><p class="muted">${esc(sub)}</p></div>${set ? weekRing(done, target) : ''}</div>
       ${deloadHtml()}
-      <div class="tc-stats">
-        <div><b>${wk}</b><small>workouts this week</small></div>
-        <div><b>${last ? (days === 0 ? 'Today' : days === 1 ? 'Yesterday' : days + 'd ago') : '—'}</b><small>${last ? esc(titleOf(last.muscles, last.regions)) : 'no workouts yet'}</small></div>
-      </div>
       ${btn}
-      <button class="link" data-act="log-open">＋ Log a run, sport or workout I didn’t track here</button></section>`;
+      ${set ? `<div class="week" role="group" aria-label="This week">${wk.map((d) => `<div class="wd ${d.today ? 'today' : ''} ${d.planned ? 'planned' : ''} ${d.strength ? 'lift' : ''} ${d.cardio ? 'cardio' : ''}"><small>${d.label[0]}</small><i aria-hidden="true">${d.strength ? '✓' : d.cardio ? '♥' : d.planned ? '•' : ''}</i></div>`).join('')}</div>` : ''}
+      <div class="row between tc-foot"><button class="link" data-act="log-open">＋ Log an activity</button>${set ? '<button class="link" data-act="pl-edit">Edit week</button>' : ''}</div></section>`;
   }
   function viewRoutines() {
     const rs = state.routines;
@@ -431,9 +460,13 @@
   }
   /* ───────────── goal workouts (lose weight, flatter belly …) ───────────── */
   function goalsCard() {
-    const next = (p) => { const s = p.sessions[GOALWO.nextSession(p, state.history)]; return p.sessions.length > 1 ? `Next: ${s[0]}` : p.short; };
-    return `<section class="card goals"><div><h2>Pick a goal</h2><p class="muted">Tap one for a ready-made workout that fits <b>${esc(profile().name)}</b>.</p></div>
-      <div class="goalgrid">${GOALWO.PLANS.map((p) => `<button class="goal" data-act="gw-open" data-id="${p.id}"><span class="gi" aria-hidden="true">${p.icon}</span><b>${esc(p.name)}</b><small>${esc(state.history.some((h) => h.goalPlan && h.goalPlan.id === p.id) ? next(p) : p.short)}</small></button>`).join('')}</div></section>`;
+    const mine = goalsNow(), rest = GOALWO.PLANS.filter((p) => !mine.includes(p.id));
+    const tile = (p) => { const s = p.sessions[GOALWO.nextSession(p, state.history)], ran = state.history.some((h) => h.goalPlan && h.goalPlan.id === p.id);
+      return `<button class="goal" style="--gc:${p.color}" data-act="gw-open" data-id="${p.id}">${goalIcon(p)}<b>${esc(p.name)}</b><small>${esc(ran && p.sessions.length > 1 ? `Next: ${s[0]}` : p.short)}</small></button>`; };
+    if (!mine.length) return `<section class="goals"><div class="row between shead"><h2>Workouts by goal</h2><button class="link" data-act="su-open">Set my goals</button></div><div class="goalgrid">${GOALWO.PLANS.map(tile).join('')}</div></section>`;
+    return `<section class="goals"><div class="row between shead"><h2>Your goals</h2><button class="link" data-act="su-open">Change</button></div>
+      <div class="goalgrid n${mine.length}">${mine.map((id) => tile(GOALWO.get(id))).join('')}</div>
+      <div class="pills scroll goalmore">${rest.map((p) => `<button class="pill" style="--gc:${p.color}" data-act="gw-open" data-id="${p.id}">${goalIcon(p)}${esc(p.name)}</button>`).join('')}</div></section>`;
   }
   const buildGoal = (id, session, min) => {
     const owned = profile().equipment;
@@ -446,7 +479,7 @@
       const ex = EX_BY_ID[x.exId];
       return `<li class="${x.ssPos === 1 ? 'pa' : x.ssPos === 2 ? 'pb' : ''}">${x.ss ? `<i>${x.ss}${x.ssPos}</i>` : '<i>•</i>'}<span><b>${esc(ex.name)}</b><small>${MUSCLE_NAME[ex.muscle]}</small></span><em>${x.sets} × ${esc(x.reps)}${x.timed ? 's' : ''}${SIDES.of(ex) ? `<small>${SIDES.label(ex)}</small>` : ''}</em></li>`;
     }).join('');
-    openSheet(`${p.icon} ${p.name}`, `
+    openSheet(p.name, `
       <p>${esc(p.blurb)}</p>
       ${p.sessions.length > 1 ? `<div class="field"><label>Workout</label><div class="seg" role="group">${p.sessions.map((s, k) => `<button data-act="gw-session" data-v="${k}" class="${g.session === k ? 'on' : ''}" aria-pressed="${g.session === k}">${esc(s[0])}</button>`).join('')}</div></div>` : ''}
       <div class="field"><label>How long?</label><div class="seg" role="group">${GOALWO.LENGTHS.map((m) => `<button data-act="gw-min" data-v="${m}" class="${g.min === m ? 'on' : ''}" aria-pressed="${g.min === m}">${m} min</button>`).join('')}</div></div>
@@ -463,6 +496,7 @@
     ui.gw = { id, min, session, built: buildGoal(id, session, min) };
     sheetGoal();
   }
+  function openToday() { const t = goalToday(); if (!t) return; ui.gw = { id: t.plan.id, min: t.min, session: t.session, built: t.built }; sheetGoal(); }
   function rebuildGoal() {
     const g = ui.gw, body = $('#sheetBody'), y = body.scrollTop;
     g.built = buildGoal(g.id, g.session, g.min); sheetGoal(); body.scrollTop = y;
@@ -902,6 +936,13 @@
     return calendarCard() + badgeStrip() + stats + progCard + dayHead + (shown.length ? shown.map((x) => x.html()).join('') : '<p class="empty">Nothing logged that day.</p>');
   }
 
+  function meGoals() {
+    const g = (state.goals || []).map(GOALWO.get).filter(Boolean), pl = PLAN.getPlan(state), n = pl.days.filter(Boolean).length;
+    if (!g.length) return `<section class="card"><h2>Your goals</h2><p class="muted">Pick what you want to work on and get a weekly plan built around it.</p><button class="primary" data-act="su-open">Choose my goals</button></section>`;
+    return `<section class="card"><div class="row between"><h2>${state.name ? `${esc(state.name)}’s goals` : 'Your goals'}</h2><button class="pill" data-act="su-open">Change</button></div>
+      <div class="su-sum">${g.map((p, k) => `<div style="--gc:${p.color}">${goalIcon(p)}<span><b>${esc(p.name)}</b><small>${k ? 'Takes turns' : 'Main goal'}</small></span></div>`).join('')}</div>
+      <p class="muted small">${n} day${n === 1 ? '' : 's'} a week · ${state.settings.gwMin || 30} minutes</p></section>`;
+  }
   function viewGear() {
     const s = state.settings;
     const cards = state.profiles.map((p) => {
@@ -913,7 +954,8 @@
           <div><h3>${esc(p.name)} ${active ? '<span class="badge">Active</span>' : ''}</h3>
           <p class="muted">${p.equipment.length} items · ${unlocked} exercises unlocked</p></div>
         </div>
-        <p class="tags">${p.equipment.length ? p.equipment.slice(0, 8).map((x) => `<span>${esc(EQUIP_NAME[x] || x)}</span>`).join('') + (p.equipment.length > 8 ? `<span>+${p.equipment.length - 8} more</span>` : '') : '<span>Bodyweight only</span>'}</p>
+        ${p.goals && p.goals.length ? `<p class="muted small">Goals here: <b>${p.goals.map((x) => GOALWO.get(x)?.name).filter(Boolean).map(esc).join(', ')}</b></p>` : ''}
+        <p class="tags">${p.equipment.length ? p.equipment.slice(0, 5).map((x) => `<span>${esc(EQUIP_NAME[x] || x)}</span>`).join('') + (p.equipment.length > 5 ? `<span>+${p.equipment.length - 5} more</span>` : '') : '<span>Bodyweight only</span>'}</p>
         <div class="row gap">
           ${active ? '' : `<button class="pill on" data-act="use-profile" data-id="${p.id}">Use this</button>`}
           <button class="pill" data-act="edit-profile" data-id="${p.id}">Edit gear</button>
@@ -923,6 +965,7 @@
       </article>`;
     }).join('');
     return `
+      ${meGoals()}
       ${B.profileCard()}
       <div class="row between head"><h2>Equipment profiles</h2><button class="pill on" data-act="new-profile">＋ New profile</button></div>
       <p class="muted pad">A profile is a set of equipment — for example your gym, or the room upstairs. Workouts only use exercises you can actually do with the active profile.</p>
@@ -990,6 +1033,9 @@
       </fieldset>`).join('');
     openSheet(d.id ? 'Edit profile' : 'New profile', `
       <div class="field"><label for="pname">Profile name</label><input id="pname" class="search" maxlength="40" value="${esc(d.name)}" placeholder="e.g. Home – Upstairs"></div>
+      <div class="field"><label>Goals for this place</label><div class="pills" id="pgoals">${GOALWO.PLANS.map((p) => `<button class="pill ${(d.goals || []).includes(p.id) ? 'on' : ''}" data-act="pg-goal" data-v="${p.id}" aria-pressed="${(d.goals || []).includes(p.id)}">${esc(p.name)}</button>`).join('')}</div>
+        <p class="muted small">Leave these off to use your main goals${(state.goals || []).length ? ` (${state.goals.map((x) => esc(GOALWO.get(x)?.name || '')).join(', ')})` : ''}.</p></div>
+      <p class="su-lab">Gear</p>
       <div class="pills scroll">${EQUIP_PRESETS.map(([id, l]) => `<button class="pill" data-act="equip-preset" data-p="${id}">${l}</button>`).join('')}</div>
       <p class="muted" id="unlockInfo"></p>
       <fieldset class="stackbox"><legend>Machine weight stack (optional)</legend>
@@ -1416,11 +1462,11 @@
     const sizes = { dumbbell: parseSizes(($('#dbSizes') || {}).value), kettlebell: parseSizes(($('#kbSizes') || {}).value) };
     if (d.id) {
       const p = state.profiles.find((x) => x.id === d.id);
-      p.name = name; p.equipment = d.equipment.slice();
+      p.name = name; p.equipment = d.equipment.slice(); p.goals = (d.goals || []).slice();
       if (stack) p.stack = stack; else delete p.stack;
       p.sizes = sizes;
     } else {
-      const p = { id: uid(), name, equipment: d.equipment.slice(), sizes, ...(stack ? { stack } : {}) };
+      const p = { id: uid(), name, goals: (d.goals || []).slice(), equipment: d.equipment.slice(), sizes, ...(stack ? { stack } : {}) };
       state.profiles.push(p);
       if (!state.profiles.some((x) => x.id === state.activeProfile)) state.activeProfile = p.id;
     }
@@ -1471,6 +1517,7 @@
         if (generate()) { render(); window.scrollTo(0, 0); } else toast('No exercises match that profile');
         break;
       case 'gw-open': openGoal(d.id); break;
+      case 'gw-today': openToday(); break;
       case 'gw-min': if (ui.gw) { ui.gw.min = +d.v; state.settings.gwMin = +d.v; save(); rebuildGoal(); } break;
       case 'gw-session': if (ui.gw) { ui.gw.session = +d.v; rebuildGoal(); } break;
       case 'gw-shuffle': if (ui.gw) rebuildGoal(); break;
@@ -1745,15 +1792,20 @@
         state.activeProfile = d.id;
         state.selected = state.selected.filter((m) => poolCount(m, profile().equipment) > 0);
         save(); closeSheet(); render(); toast(`Using ${profile().name}`); break;
+      case 'pg-goal': {
+        const g = ui.draft.goals || (ui.draft.goals = []), k = g.indexOf(d.v);
+        if (k >= 0) g.splice(k, 1); else if (g.length >= 3) { toast('Pick up to 3'); break; } else g.push(d.v);
+        t.classList.toggle('on', k < 0); t.setAttribute('aria-pressed', k < 0); break;
+      }
       case 'new-profile': ui.draft = { id: null, name: '', equipment: ['dumbbell', 'bench', 'bands'] }; sheetEditor(); break;
       case 'db-preset': { const i = $('#dbSizes'); if (i) i.value = d.v; break; }
       case 'edit-profile': {
         const p = state.profiles.find((x) => x.id === d.id);
-        ui.draft = { id: p.id, name: p.name, equipment: p.equipment.slice(), stack: p.stack ? { ...p.stack } : null, sizes: p.sizes ? JSON.parse(JSON.stringify(p.sizes)) : null }; sheetEditor(); break;
+        ui.draft = { id: p.id, name: p.name, goals: (p.goals || []).slice(), equipment: p.equipment.slice(), stack: p.stack ? { ...p.stack } : null, sizes: p.sizes ? JSON.parse(JSON.stringify(p.sizes)) : null }; sheetEditor(); break;
       }
       case 'dup-profile': {
         const p = state.profiles.find((x) => x.id === d.id);
-        state.profiles.push({ id: uid(), name: `${p.name} copy`, equipment: p.equipment.slice() });
+        state.profiles.push({ id: uid(), name: `${p.name} copy`, goals: (p.goals || []).slice(), equipment: p.equipment.slice() });
         save(); render(); break;
       }
       case 'del-profile': {
@@ -1784,10 +1836,10 @@
       case 'import': $('#importFile').click(); break;
       case 'reset':
         if (confirm('Erase ALL profiles, workouts and history on this device? This cannot be undone.')) {
-          state = defaults(); save(); ui.tab = 'train'; render();
+          state = defaults(); save(); ui.tab = 'train'; render(); W.open();
         }
         break;
-      default: if (!C.act(act, t) && !B.act(act, t) && !P.act(act, t)) T.act(act, t); break;
+      default: if (!W.act(act, t) && !C.act(act, t) && !B.act(act, t) && !P.act(act, t)) T.act(act, t); break;
     }
   }
 
@@ -1887,7 +1939,7 @@
 
   document.addEventListener('input', (ev) => {
     const t = ev.target;
-    if (C.input(t) || B.input(t) || P.input(t)) return;
+    if (W.input(t) || C.input(t) || B.input(t) || P.input(t)) return;
     if (t.dataset && t.dataset.field && state.current) {
       const row = t.closest('.set');
       const s = state.current.exercises[+row.dataset.i].sets[+row.dataset.j];
@@ -1974,9 +2026,11 @@
   });
 
   /* ───────────── boot ───────────── */
+  const viaLink = !!location.hash;                              // opened by the Health Shortcut: don't get in its way
   C.bootHash();
   render();
   C.boot();
+  if (!viaLink && W.wanted()) W.open();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
       // Check for a new version whenever the app comes back to the screen.

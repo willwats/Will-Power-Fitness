@@ -179,3 +179,6 @@ Train now leads with the muscle picker and a sticky **Build workout** button; go
 
 ## Each arm, each leg, each side
 Exercises that work one side at a time say so: the target reads "3 × 12-15 each arm", the reps box is marked `/arm`, `/leg` or `/side`, and the card explains how to count a set. The list is in `sides.js`; your own exercises are picked up when the name includes "single-arm", "one-leg" and so on.
+
+## Guided setup and goals
+First launch opens a five-step setup (`setup-ui.js`): goals (up to three, the first leads), place, week, body, summary. It sets the weekly plan's split to **My goals** (workouts take turns between goals), the workout length, and the food/cardio target that fits. Reopen it from Train → Your goals → Change, or Me. A place (equipment profile) can have its own goals under **Edit gear**, which replace the main ones while you train there.

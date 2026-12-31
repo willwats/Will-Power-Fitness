@@ -37,7 +37,7 @@ const GOALWO = (() => {
   };
 
   const PLANS = [
-    { id: 'loseweight', name: 'Lose weight', icon: '🔥', goal: 'endurance', sets: 3, reps: '12-15', hold: '30-45', rest: 45,
+    { id: 'loseweight', name: 'Lose weight', color: '#ff6a2b', path: 'M12 3c.6 3.800 5.500 5.600 5.500 11a5.500 5.500 0 0 1-11 0c0-2.200 1-3.700 2.300-4.900.2 1.700.9 2.600 1.900 3C10.400 9 10.600 5.600 12 3z', goal: 'endurance', sets: 3, reps: '12-15', hold: '30-45', rest: 45,
       short: 'Full-body circuits, short rests',
       blurb: 'Full-body supersets with short rests. You use a lot of muscle in a little time, and lifting helps you keep it while the weight comes off.',
       note: 'Food does most of the work for weight loss. Pair this with a small calorie deficit and regular walks.',
@@ -46,7 +46,7 @@ const GOALWO = (() => {
         ['Circuit A', [['squat', 'row'], ['push', 'hinge'], ['engine', 'brace'], ['press', 'lunge'], ['obliques', 'glute']]],
         ['Circuit B', [['lunge', 'press'], ['hinge', 'pulldown'], ['engine', 'lowerAbs'], ['push', 'squat'], ['row', 'antiRotate']]],
       ] },
-    { id: 'flatbelly', name: 'Flatter belly', icon: '🎯', goal: 'endurance', sets: 3, reps: '12-15', hold: '30-45', rest: 40,
+    { id: 'flatbelly', name: 'Flatter belly', color: '#12b5a5', path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 11.900v.2', goal: 'endurance', sets: 3, reps: '12-15', hold: '30-45', rest: 40,
       short: 'Core work plus big moves',
       blurb: 'Each pair puts a big move next to a core move, covering deep core, lower abs, upper abs and obliques.',
       note: 'Ab moves make your core stronger, but they can’t choose where fat comes off. A flatter belly comes from losing fat overall, so use this alongside Lose weight, walks and your food.',
@@ -55,7 +55,7 @@ const GOALWO = (() => {
         ['Core A', [['squat', 'brace'], ['row', 'lowerAbs'], ['glute', 'obliques'], ['push', 'upperAbs'], ['engine', 'antiRotate']]],
         ['Core B', [['lunge', 'lowerAbs'], ['push', 'antiRotate'], ['hinge', 'upperAbs'], ['pulldown', 'obliques'], ['engine', 'brace']]],
       ] },
-    { id: 'muscle', name: 'Build muscle', icon: '💪', goal: 'hypertrophy', sets: 3, reps: '8-12', hold: '30-45', rest: 75,
+    { id: 'muscle', name: 'Build muscle', color: '#4b8bff', path: 'M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12', goal: 'hypertrophy', sets: 3, reps: '8-12', hold: '30-45', rest: 75,
       short: 'Upper and lower days',
       blurb: 'Moderate weights for 8–12 reps, alternating an upper-body day and a lower-body day.',
       note: 'Stop a rep or two before you’d fail, and add weight when you hit 12 on every set.',
@@ -63,7 +63,7 @@ const GOALWO = (() => {
         ['Upper', ['push', 'row', 'press', 'pulldown', 'fly', 'biceps', 'triceps', 'sideDelt']],
         ['Lower', ['heavySquat', 'hinge', 'lunge', 'glute', 'calves', 'lowerAbs', 'brace']],
       ] },
-    { id: 'strong', name: 'Get stronger', icon: '🏋️', goal: 'strength', sets: 4, reps: '5', lightReps: '8-10', hold: '30-45', rest: 150, lightRest: 75,
+    { id: 'strong', name: 'Get stronger', color: '#ef4b63', path: 'M5 20v-5M12 20V10M19 20V4', goal: 'strength', sets: 4, reps: '5', lightReps: '8-10', hold: '30-45', rest: 150, lightRest: 75,
       short: 'Heavy lifts, long rests',
       blurb: 'Heavy sets of 5 on the big lifts with long rests, then a little support work.',
       note: 'Take the full rest between heavy sets. Keep every rep clean before adding weight.',
@@ -71,7 +71,7 @@ const GOALWO = (() => {
         ['Squat & press day', ['heavySquat', 'heavyPush', 'heavyRow', 'brace', 'glute', 'triceps']],
         ['Hinge & pull day', ['heavyHinge', 'heavyPress', 'pulldown', 'antiRotate', 'lunge', 'biceps']],
       ] },
-    { id: 'stamina', name: 'Better stamina', icon: '⚡', goal: 'endurance', sets: 3, reps: '15-20', hold: '40-60', rest: 30,
+    { id: 'stamina', name: 'Better stamina', color: '#e2a10e', path: 'M13 3 5 13.500h6L10.500 21 19 10.500h-6z', goal: 'endurance', sets: 3, reps: '15-20', hold: '40-60', rest: 30,
       short: 'High reps, little rest',
       blurb: 'Light weights, 15–20 reps and very short rests to keep your heart rate up.',
       note: 'Go lighter than usual. You should be breathing hard but still able to keep good form.',
@@ -80,7 +80,7 @@ const GOALWO = (() => {
         ['Engine A', [['engine', 'squat'], ['push', 'row'], ['lunge', 'brace'], ['press', 'glute'], ['lowerAbs', 'hinge']]],
         ['Engine B', [['engine', 'lunge'], ['pulldown', 'press'], ['squat', 'obliques'], ['hinge', 'push'], ['row', 'brace']]],
       ] },
-    { id: 'posture', name: 'Better posture', icon: '🧍', goal: 'endurance', sets: 3, reps: '12-15', hold: '30-45', rest: 45,
+    { id: 'posture', name: 'Better posture', color: '#3fae5e', path: 'M12 3.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 10.500V16M7.500 11h9M9.500 21l2.500-5 2.500 5', goal: 'endurance', sets: 3, reps: '12-15', hold: '30-45', rest: 45,
       short: 'Upper back, glutes and core',
       blurb: 'Upper back, rear shoulders, glutes and deep core: the muscles that hold you upright. Good after a day at a desk.',
       note: 'Keep the weight light and pause for a second at the end of each rep.',
@@ -164,7 +164,15 @@ const GOALWO = (() => {
     return { id: plan.id, name: plan.name, session: si, sessionName, items, minutes: minutes(items) };
   }
 
-  return { PLANS, POOLS, LENGTHS, get: (id) => BY_ID[id] || null, nextSession, build, minutes, seconds };
+  /** With several goals, workouts take turns: the goal after the one you finished last. */
+  function nextGoal(goals, history) {
+    const list = (goals || []).filter((g) => BY_ID[g]); if (!list.length) return null;
+    const last = (history || []).find((w) => w.goalPlan && list.includes(w.goalPlan.id));
+    const id = last ? list[(list.indexOf(last.goalPlan.id) + 1) % list.length] : list[0];
+    return { plan: BY_ID[id], session: nextSession(BY_ID[id], history) };
+  }
+
+  return { PLANS, POOLS, nextGoal, LENGTHS, get: (id) => BY_ID[id] || null, nextSession, build, minutes, seconds };
 })();
 
 if (typeof module !== 'undefined') module.exports = GOALWO;
