@@ -920,7 +920,7 @@
         ${w.exercises.map((e) => { const ws = e.sets.filter((s) => !s.warm), fx = (ws.find((s) => s.fx) || {}).fx;
           return `<div class="hx"><b>${esc(e.name)}${fx ? ` <span class="fxtag fx-${fx}">${FX[fx][0]}</span>` : ''}</b><span>${ws.map((s) => `${s.max ? '★' : ''}${e.timed ? `${s.r}s` : `${s.w ? s.w + '×' : ''}${s.r}`}`).join(' · ')}</span></div>`; }).join('')}
         <button class="link" data-act="hist-share" data-id="${w.id}">Share</button>
-        ${w.sent ? '<span class="badge">In Health</span>' : `<button class="link" data-act="hist-send" data-id="${w.id}">Send to Apple Health</button>`}
+        ${w.sent ? '<span class="badge">In Health</span>' : !C.native ? '' : `<button class="link" data-act="hist-send" data-id="${w.id}">Send to Apple Health</button>`}
         <button class="link danger" data-act="hist-del" data-id="${w.id}">Delete workout</button>
       </details>`; } }))
       .concat(cardio.map((c) => ({ t: c.date, html: () => `

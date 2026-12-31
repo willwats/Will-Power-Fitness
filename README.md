@@ -53,6 +53,8 @@ No account, no backend, no build step — it's a static web app that runs entire
 
 ## Apple Health
 
+**Shown only in the iPhone app.** Web apps can't read Apple Health, so the website hides the sync panel, activity rings and Send to Health buttons (`NATIVE` in `cardio-ui.js`). The Shortcuts bridge below still works if a `#health…` link is opened, but has no buttons on the website.
+
 **iPhone app (automatic):** `native/` wraps the app with a HealthKit plugin so Health data syncs without Shortcuts — see `native/README.md` (needs a Mac with Xcode; unverified, never compiled). Below is the website's Shortcuts bridge.
 
 Web apps can't read Apple Health directly, so the app uses iOS Shortcuts as the bridge (full steps are in the app: **Cardio → Apple Health → Setup guide**).

@@ -438,15 +438,15 @@ const WPC = (ctx) => {
     return `<section class="card today">
       <small>Calories burned today</small>
       <div class="big"><b>${fmtNum(d.total)}</b><i>kcal</i></div>
-      <p class="muted small">${parts.length ? parts.join(' + ') : 'Nothing yet — sync Apple Health or start a session.'}</p>
+      <p class="muted small">${parts.length ? parts.join(' + ') : NATIVE ? 'Nothing yet — sync Apple Health or start a session.' : 'Nothing logged yet today. Start a session below or finish a workout.'}</p>
       ${d.rest ? `<p class="muted small">Total burned incl. resting: <b>${fmtNum(d.total + d.rest)} kcal</b> (${fmtNum(d.total)} active + ${fmtNum(d.rest)} resting)</p>` : ''}
-      ${ringsHtml(d)}
+      ${NATIVE ? ringsHtml(d) : ''}
       <div class="row gap wrap stats-line">
-        <span><b>${d.steps ? fmtNum(d.steps) : '–'}</b> steps</span>
+        ${NATIVE || d.steps ? `<span><b>${d.steps ? fmtNum(d.steps) : '–'}</b> steps</span>` : ''}
         <span><b>${d.exMin || d.minutes}</b> active min</span>
         <span><b>${d.sessions}</b> session${d.sessions === 1 ? '' : 's'}</span>
       </div>
-      <p class="muted small">${syncNote(d)}</p>
+      ${NATIVE ? `<p class="muted small">${syncNote(d)}</p>` : ''}
     </section>`;
   }
 
@@ -483,10 +483,13 @@ const WPC = (ctx) => {
       <div class="pills">${CARDIO.TYPES.filter((x) => !x.sport || x.id === ui.ctype).map((x) => `<button class="pill ${x.id === ui.ctype ? 'on' : ''}" data-act="cd-type" data-v="${x.id}">${x.name}</button>`).join('')}</div>
       ${t.gps ? `<label class="toggle"><input type="checkbox" id="gpsToggle" ${ui.cgps ? 'checked' : ''}> <span>Track distance with GPS (keep the screen on)</span></label>` : ''}
       <div class="row gap wrap"><button class="pill on big" data-act="cd-start">Start ${t.name.toLowerCase()}</button><button class="pill" data-act="cd-manual">＋ Log a past session</button></div>
+      ${NATIVE ? '' : '<button class="link shotlink" data-act="cd-shots">Add a workout from a screenshot</button>'}
     </section>`;
   }
 
+  /* Web apps can't read Apple Health, so this panel (and the rings) only show inside the iPhone app. */
   function healthPanel() {
+    if (!NATIVE) return '';
     const st = S(), at = st.healthSyncedAt;
     return `<section class="card">
       <h2>Apple Health</h2>
@@ -511,7 +514,7 @@ const WPC = (ctx) => {
           <small>${fmtDate(c.date)} · ${fmtClock(c.dur)}${c.dist ? ` · ${c.dist} ${du()}` : ''}</small></div>
         <div class="r"><b>${fmtNum(c.kcal || 0)}</b><small>kcal</small></div>
         <div class="acts">
-          ${c.source !== 'health' && c.source !== 'watch' && !c.sent ? `<button class="link" data-act="cd-send" data-id="${c.id}">Send to Health</button>` : ''}
+          ${NATIVE && c.source !== 'health' && c.source !== 'watch' && !c.sent ? `<button class="link" data-act="cd-send" data-id="${c.id}">Send to Health</button>` : ''}
           <button class="link danger" data-act="cd-del" data-id="${c.id}">Delete</button>
         </div>
       </div>`).join('')}</section>`;
@@ -521,7 +524,7 @@ const WPC = (ctx) => {
     const w = BODY.cardioWeek(S());
     return `<section class="card"><div class="row between"><h2>Weekly cardio</h2><small class="muted">${w.done} / ${w.target} min</small></div>
       <div class="meter" role="progressbar" aria-valuenow="${w.done}" aria-valuemax="${w.target}"><span style="width:${w.pct}%"></span></div>
-      <p class="muted small">${w.focus ? `Target for “${esc(w.focus.name)}”. Change it in Me → You.` : 'General health target. Pick a training focus in Profiles to tailor it.'}</p></section>`;
+      <p class="muted small">${w.focus ? `Target for “${esc(w.focus.name)}”. Change it in Me → You.` : 'General health target. Pick your goals in Me to tailor it.'}</p></section>`;
   }
   function modeSwitch() {
     return `<div class="seg modes" role="group" aria-label="Workout type"><button data-act="cd-mode" data-v="strength" class="${ui.trainMode !== 'cardio' ? 'on' : ''}">Strength</button><button data-act="cd-mode" data-v="cardio" class="${ui.trainMode === 'cardio' ? 'on' : ''}">Cardio</button></div>`;
@@ -533,7 +536,7 @@ const WPC = (ctx) => {
   function trainView() {
     const L = live();
     return `${todayCard()}${L ? livePanel(L) : startPanel()}${targetCard()}
-      <p class="muted small pad">Apple Health sync, history and body-weight settings are on the Cardio tab.</p>`;
+      <p class="muted small pad">${NATIVE ? 'Apple Health sync, history' : 'History'} and body-weight settings are on the Cardio tab.</p>`;
   }
 
   function view() {
@@ -547,7 +550,7 @@ const WPC = (ctx) => {
       ${recentList()}
       <section class="card"><h2>Calorie estimate</h2>
         <div class="field"><label for="cdWeight">Your body weight (${U()})</label><input id="cdWeight" type="number" inputmode="decimal" min="30" value="${w}"></div>
-        <p class="muted small">Used to estimate calories for sessions logged here (activity intensity × weight × time). Apple Health totals use your watch’s own numbers.</p>
+        <p class="muted small">Used to estimate calories for sessions logged here (activity intensity × weight × time).${NATIVE ? ' Apple Health totals use your watch’s own numbers.' : ''}</p>
       </section>`;
   }
 

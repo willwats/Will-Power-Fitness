@@ -711,3 +711,4 @@ nav button.on svg { background: color-mix(in srgb, var(--accent) 16%, transparen
 .su-sum > div { display: flex; align-items: center; gap: 12px; } .su-sum b { display: block; } .su-sum small { color: var(--muted); font-size: .82rem; }
 .su-dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; margin: 8px 0; padding: 16px 0; border-block: 1px solid var(--line); }
 .su-dl dt { color: var(--muted); } .su-dl dd { margin: 0; font-weight: 700; text-align: right; }
+.shotlink { align-self: flex-start; padding: 4px 0; }
