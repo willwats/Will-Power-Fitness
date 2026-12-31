@@ -466,7 +466,7 @@
     if (!mine.length) return `<section class="goals"><div class="row between shead"><h2>Workouts by goal</h2><button class="link" data-act="su-open">Set my goals</button></div><div class="goalgrid">${GOALWO.PLANS.map(tile).join('')}</div></section>`;
     return `<section class="goals"><div class="row between shead"><h2>Your goals</h2><button class="link" data-act="su-open">Change</button></div>
       <div class="goalgrid n${mine.length}">${mine.map((id) => tile(GOALWO.get(id))).join('')}</div>
-      <div class="pills scroll goalmore">${rest.map((p) => `<button class="pill" style="--gc:${p.color}" data-act="gw-open" data-id="${p.id}">${goalIcon(p)}${esc(p.name)}</button>`).join('')}</div></section>`;
+      ${rest.length ? `<div class="pills scroll goalmore">${rest.map((p) => `<button class="pill" style="--gc:${p.color}" data-act="gw-open" data-id="${p.id}">${goalIcon(p)}${esc(p.name)}</button>`).join('')}</div>` : ''}</section>`;
   }
   const buildGoal = (id, session, min) => {
     const owned = profile().equipment;
@@ -1033,7 +1033,7 @@
       </fieldset>`).join('');
     openSheet(d.id ? 'Edit profile' : 'New profile', `
       <div class="field"><label for="pname">Profile name</label><input id="pname" class="search" maxlength="40" value="${esc(d.name)}" placeholder="e.g. Home – Upstairs"></div>
-      <div class="field"><label>Goals for this place</label><div class="pills" id="pgoals">${GOALWO.PLANS.map((p) => `<button class="pill ${(d.goals || []).includes(p.id) ? 'on' : ''}" data-act="pg-goal" data-v="${p.id}" aria-pressed="${(d.goals || []).includes(p.id)}">${esc(p.name)}</button>`).join('')}</div>
+      <div class="field"><label>Goals for this place (pick any number)</label><div class="pills" id="pgoals">${GOALWO.PLANS.map((p) => `<button class="pill ${(d.goals || []).includes(p.id) ? 'on' : ''}" data-act="pg-goal" data-v="${p.id}" aria-pressed="${(d.goals || []).includes(p.id)}">${esc(p.name)}</button>`).join('')}</div>
         <p class="muted small">Leave these off to use your main goals${(state.goals || []).length ? ` (${state.goals.map((x) => esc(GOALWO.get(x)?.name || '')).join(', ')})` : ''}.</p></div>
       <p class="su-lab">Gear</p>
       <div class="pills scroll">${EQUIP_PRESETS.map(([id, l]) => `<button class="pill" data-act="equip-preset" data-p="${id}">${l}</button>`).join('')}</div>
@@ -1794,7 +1794,7 @@
         save(); closeSheet(); render(); toast(`Using ${profile().name}`); break;
       case 'pg-goal': {
         const g = ui.draft.goals || (ui.draft.goals = []), k = g.indexOf(d.v);
-        if (k >= 0) g.splice(k, 1); else if (g.length >= 3) { toast('Pick up to 3'); break; } else g.push(d.v);
+        if (k >= 0) g.splice(k, 1); else g.push(d.v);
         t.classList.toggle('on', k < 0); t.setAttribute('aria-pressed', k < 0); break;
       }
       case 'new-profile': ui.draft = { id: null, name: '', equipment: ['dumbbell', 'bench', 'bands'] }; sheetEditor(); break;

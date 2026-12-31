@@ -3,7 +3,6 @@ const WPS = (ctx) => {
   const { esc, num, ui } = ctx;
   const S = () => ctx.state();
   const STEPS = ['goals', 'place', 'week', 'you', 'ready'];
-  const MAX_GOALS = 3;
   const el = () => document.getElementById('setup');
   const main = (d) => GOALWO.get(d.goals[0]);
 
@@ -34,8 +33,8 @@ const WPS = (ctx) => {
   }
 
   const VIEW = {
-    goals: (d) => `<h2>What do you want to work on?</h2><p class="muted">Pick up to ${MAX_GOALS}. Your first pick leads, and your workouts take turns between them.</p>
-      <div class="su-goals">${GOALWO.PLANS.map((p) => { const k = d.goals.indexOf(p.id); return `<button class="su-goal ${k >= 0 ? 'on' : ''}" style="--gc:${p.color}" data-act="su-goal" data-v="${p.id}" aria-pressed="${k >= 0}">${ctx.icon(p)}<span><b>${esc(p.name)}</b><small>${esc(p.short)}</small></span><i>${k >= 0 ? k + 1 : ''}</i></button>`; }).join('')}</div>`,
+    goals: (d) => `<h2>What do you want to work on?</h2><p class="muted"><b>Select all that apply.</b> Your workouts take turns between them, starting with your first pick.</p>
+      <div class="su-goals">${GOALWO.PLANS.map((p) => { const k = d.goals.indexOf(p.id); return `<button class="su-goal ${k >= 0 ? 'on' : ''}" style="--gc:${p.color}" data-act="su-goal" data-v="${p.id}" aria-pressed="${k >= 0}">${ctx.icon(p)}<span><b>${esc(p.name)}</b><small>${k === 0 && d.goals.length > 1 ? 'Main goal · ' : ''}${esc(p.short)}</small></span><i>${k >= 0 ? '✓' : ''}</i></button>`; }).join('')}</div>`,
     place: (d) => `<h2>Where do you train most?</h2><p class="muted">Workouts only use gear you have there. You can switch any time from the top of the screen.</p>
       <div class="su-list">${S().profiles.map((p) => `<button class="su-row ${d.place === p.id ? 'on' : ''}" data-act="su-place" data-v="${p.id}" aria-pressed="${d.place === p.id}"><span><b>${esc(p.name)}</b><small>${p.equipment.length ? `${p.equipment.length} pieces of gear` : 'Bodyweight only'} · ${ctx.unlocked(p.equipment)} exercises</small></span><i></i></button>`).join('')}</div>
       <p class="su-lab">Or add a new place</p>
@@ -71,7 +70,7 @@ const WPS = (ctx) => {
         <button class="link" data-act="su-skip">${(S().goals || []).length ? 'Close' : 'Not now'}</button></header>
       <div class="su-body ${keep ? '' : 'enter'}">${VIEW[id](d)}</div>
       <footer>${last ? '<button class="primary big" data-act="su-done" data-v="go">See today’s workout</button><button class="link" data-act="su-done">Go to home</button>'
-        : `<button class="primary big" data-act="su-next" ${ok(d) ? '' : 'disabled'}>${id === 'goals' && !d.goals.length ? 'Pick at least one goal' : id === 'week' && !ok(d) ? 'Pick at least one day' : 'Continue'}</button>`}</footer></div>`;
+        : `<button class="primary big" data-act="su-next" ${ok(d) ? '' : 'disabled'}>${id === 'goals' && !d.goals.length ? 'Pick at least one goal' : id === 'week' && !ok(d) ? 'Pick at least one day' : id === 'goals' ? `Continue with ${d.goals.length} goal${d.goals.length > 1 ? 's' : ''}` : 'Continue'}</button>`}</footer></div>`;
     el().querySelector('.su-body').scrollTop = y;
   }
 
@@ -93,7 +92,7 @@ const WPS = (ctx) => {
     if (a === 'su-open') { open(t.dataset.v); return true; }
     const d = ui.setup, v = t.dataset.v; if (!d || a.slice(0, 3) !== 'su-') return false;
     switch (a) {
-      case 'su-goal': { const k = d.goals.indexOf(v); if (k >= 0) d.goals.splice(k, 1); else if (d.goals.length >= MAX_GOALS) { ctx.toast(`Pick up to ${MAX_GOALS}. Tap one to remove it.`); return true; } else d.goals.push(v); draw(true); break; }
+      case 'su-goal': { const k = d.goals.indexOf(v); if (k >= 0) d.goals.splice(k, 1); else d.goals.push(v); draw(true); break; }
       case 'su-place': d.place = v; draw(true); break;
       case 'su-day': d.days[+v] = !d.days[+v]; draw(true); break;
       case 'su-min': d.min = +v; draw(true); break;

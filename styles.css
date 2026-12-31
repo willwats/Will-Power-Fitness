@@ -699,6 +699,7 @@ nav button.on svg { background: color-mix(in srgb, var(--accent) 16%, transparen
 .su-goal > span, .su-row > span { flex: 1; min-width: 0; }
 .su-goal b, .su-row b { display: block; font-size: 1.05rem; } .su-goal small, .su-row small { color: var(--muted); font-size: .84rem; }
 .su-goal i, .su-row i { font-style: normal; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-weight: 800; font-size: .85rem; flex: none; }
+.su-goal i { border-radius: 8px; }
 .su-goal.on { border-color: var(--gc); background: color-mix(in srgb, var(--gc) 10%, var(--card)); } .su-goal.on i { background: var(--gc); border-color: var(--gc); color: #fff; }
 .su-row.on { border-color: var(--accent); } .su-row.on i { border: 8px solid var(--accent); }
 .su-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
